@@ -62,6 +62,9 @@ CT.config = {
   ],
 
   postFormats: ["Post", "Karuzela", "Reels", "Stories", "Wideo", "Artykuł", "Dokument (PDF)"],
+  /* Formularz „Nowy post”: formaty dostępne w danej platformie i limity znaków tekstu posta (wartości orientacyjne, sprawdź w platformie). */
+  formatsByPlatform: { facebook: ["Post", "Karuzela", "Reels", "Stories"], instagram: ["Post", "Karuzela", "Reels", "Stories"], linkedin: ["Post", "Karuzela", "Wideo", "Artykuł", "Dokument (PDF)"] },
+  charLimits: { facebook: 63206, instagram: 2200, linkedin: 3000 },
   ratios: ["9:16", "4:5", "1:1", "16:9", "1.91:1"],
   topicStatuses: [["nowy", "Nowy"], ["w_planie", "W planie"], ["wykorzystany", "Wykorzystany"], ["odlozony", "Odłożony"]],
   priorities: [["wysoki", "Wysoki"], ["sredni", "Średni"], ["niski", "Niski"]],

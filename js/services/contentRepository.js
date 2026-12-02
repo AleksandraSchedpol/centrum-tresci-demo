@@ -143,6 +143,8 @@ CT.repo = (() => {
     db.posts.push(post);
     const versions = vlist.map((x) => newVersion(post, x));
     if (post.topicId) linkTopic(post, post.topicId);
+    const camp = post.campaignId && get("campaigns", post.campaignId);
+    if (camp) camp.postIds = Array.from(new Set([...(camp.postIds || []), post.id]));
     commit();
     return { post, versions };
   }
