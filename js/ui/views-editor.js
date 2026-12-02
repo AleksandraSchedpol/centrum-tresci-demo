@@ -126,8 +126,8 @@
     const hasContent = (id) => { const b = NP.byCh[id] || {}; return !!(b.text && b.text.trim()) || NP.assetIds.length > 0; };
     const all = NP.channelIds.length > 0 && NP.channelIds.every(hasContent);
     const L = (text, kind, st) => ({ text, kind, st });
-    return [L("Tytuł roboczy", "wymagane", NP.title.trim() ? "ok" : "no"), L("Filar treści", "wymagane", NP.pillarId ? "ok" : "no"),
-      L("Co najmniej jeden kanał", "wymagane", NP.channelIds.length ? "ok" : "no"), L("Tekst lub grafika w każdej wersji kanałowej", "wymagane", all ? "ok" : "no"),
+    return [L("Tytuł roboczy", "przed publikacją", NP.title.trim() ? "ok" : "no"), L("Filar treści", "przed publikacją", NP.pillarId ? "ok" : "no"),
+      L("Co najmniej jeden kanał", "wymagane", NP.channelIds.length ? "ok" : "no"), L("Tekst lub grafika w każdej wersji kanałowej", "przed publikacją", all ? "ok" : "no"),
       L("Grafika", "zalecane", NP.assetIds.length ? "ok" : "pend"), L("Termin publikacji", "do zaplanowania", NP.date ? "ok" : "pend"),
       L("Kampania ADS", "opcjonalne", NP.ads && NP.campaignId ? "ok" : "pend")];
   }
@@ -162,8 +162,8 @@
     const gapBox = ach && hasRhythm ? `<div class="npgap"><span><b>Wolne miejsca w rytmie ${esc(ach.name)}:</b> ${slots.length ? slots.map((d) => `${D.DOW_FULL[D.dow(d)]} ${esc(D.fmtDay(d))}`).join(", ") : "w najbliższych 14 dniach nie ma wolnych dni zgodnych z rytmem."}</span>
       ${slots.map((d) => `<button type="button" class="btn small" data-act="np-slot" data-date="${d}">Wybierz ${esc(D.DOW_FULL[D.dow(d)])} ${esc(D.fmtDay(d))}</button>`).join("")}</div>` : "";
     const at = nd && nd.at ? new Date(nd.at).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" }) : "";
-    const s1 = sec(1, "Pomysł", "", `<div class="field"><label for="np-title">Roboczy tytuł <span class="npreq">wymagane</span></label><input id="np-title" type="text" maxlength="160" value="${esc(NP.title)}"></div>
-      <div class="nptwo"><div><p class="nplbl">Filar treści <span class="npreq">wymagane</span></p><div class="nppills">${pillars.length ? pillars.map((p) => npPill(esc(p.name), NP.pillarId === p.id, "np-pillar", p.id)).join("") : `<small class="muted">Brak filarów. Dodaj je w Brand Center.</small>`}</div></div>
+    const s1 = sec(1, "Pomysł", "", `<div class="field"><label for="np-title">Roboczy tytuł <span class="npreq">przed publikacją</span></label><input id="np-title" type="text" maxlength="160" value="${esc(NP.title)}"></div>
+      <div class="nptwo"><div><p class="nplbl">Filar treści <span class="npreq">przed publikacją</span></p><div class="nppills">${pillars.length ? pillars.map((p) => npPill(esc(p.name), NP.pillarId === p.id, "np-pillar", p.id)).join("") : `<small class="muted">Brak filarów. Dodaj je w Brand Center.</small>`}</div></div>
       <div><p class="nplbl">Cel posta <span class="npopt">opcjonalne</span></p><div class="nppills">${goals.map((g) => npPill(esc(g), NP.goal === g, "np-goal", g)).join("")}</div></div></div>
       <div class="nptwo"><div class="field"><label for="np-topic">Temat z banku tematów <span class="npopt">opcjonalne</span></label><select id="np-topic"><option value="">Bez tematu z banku</option>${topics.map((t) => `<option value="${esc(t.id)}" ${NP.topicId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></div>
       <div class="field"><label for="np-occ">Okazja lub kampania <span class="npopt">opcjonalne</span></label><input id="np-occ" type="text" placeholder="Np. Mikołajki, 6 grudnia" value="${esc(NP.occasion)}"></div></div>
@@ -171,7 +171,7 @@
     const s2 = sec(2, "Kanały", `<span class="npreq">wymagany co najmniej jeden</span>`, `<div class="nppills">${chs.map((c) => `<button type="button" class="pill big${NP.channelIds.includes(c.id) ? " on" : ""}" aria-pressed="${NP.channelIds.includes(c.id)}" data-act="np-chan" data-id="${esc(c.id)}">${U.mono(c)}${esc(c.name)}</button>`).join("")}</div>
       <p class="muted small">Dla każdego zaznaczonego kanału powstanie osobna wersja. Wszystkie należą do jednego posta, więc archiwum i harmonogram widzą je razem.</p>`);
     const s3 = sec(3, "Treść", "", !ach ? `<p class="muted">Zaznacz kanał w sekcji 2, a tu pojawi się treść jego wersji.</p>` : `<div class="nppills" role="tablist" aria-label="Wersje kanałowe">${NP.channelIds.map((id) => { const c = R().get("channels", id); return `<button type="button" role="tab" class="pill${id === NP.active ? " on" : ""}" aria-selected="${id === NP.active}" data-act="np-tab" data-id="${esc(id)}">${esc(c.name)}</button>`; }).join("")}</div>
-      <div><p class="nplbl">Format publikacji w tym kanale <span class="npreq">wymagane</span></p><div class="nppills">${npFormats(ach).map((f) => npPill(esc(f), b.format === f, "np-fmt", f)).join("")}</div><p class="muted small npmt">${esc(NP_FMT_HINT[b.format] || "")}</p></div>
+      <div><p class="nplbl">Format publikacji w tym kanale <span class="npopt">domyślnie Post</span></p><div class="nppills">${npFormats(ach).map((f) => npPill(esc(f), b.format === f, "np-fmt", f)).join("")}</div><p class="muted small npmt">${esc(NP_FMT_HINT[b.format] || "")}</p></div>
       <div class="field"><label class="nplabrow" for="np-text">Tekst posta <span class="npopt">do zaplanowania potrzebny tekst lub grafika</span><span class="npcount grow-l${lim && n > lim ? " over" : ""}" id="np-count">${lim ? `${n.toLocaleString("pl-PL")} / ${lim.toLocaleString("pl-PL")}` : n}</span></label><textarea id="np-text" rows="8">${esc(b.text || "")}</textarea></div>
       ${NP.channelIds.length > 1 ? `<div class="btnrow"><button type="button" class="btn small" data-act="np-copy">Skopiuj tekst z drugiego kanału</button></div>` : ""}
       <div class="nptwo"><div class="field"><label for="np-tags">Hasztagi <span class="npopt">opcjonalne</span></label><input id="np-tags" type="text" value="${esc(b.hashtags || "")}"></div>
@@ -179,16 +179,16 @@
     const s4 = sec(4, "Grafiki i pliki", "", `<div class="npdrop" id="np-drop">${assets.length ? assets.map((a) => `<div class="npasset"><span class="npth">${U.thumb(a)}</span><span class="grow"><b>${esc(a.name)}</b><small class="muted">${esc([a.ratio, a.orientation].filter(Boolean).join(", "))}</small></span><button type="button" class="btn small ghost" data-act="np-unlink" data-id="${a.id}">Usuń z posta</button></div>`).join("") : `<p class="muted">Przeciągnij tu plik albo użyj przycisków poniżej. Pliki trafiają też do Biblioteki materiałów.</p>`}</div>
       <div class="btnrow"><label class="btn small primary">Wgraj z dysku<input type="file" multiple hidden accept="image/*,video/*,application/pdf" data-act-change="np-upload"></label><button type="button" class="btn small" data-act="np-pick">Wybierz z biblioteki</button></div>
       <p class="muted small">Te same pliki trafią do wszystkich wersji kanałowych. Zmianę dla jednej wersji zrobisz później w karcie posta.</p>`);
-    const s5 = sec(5, "Termin", "", `<div class="nptwo"><div class="field"><label for="np-date">Data publikacji <span class="npreq">wymagane</span></label><input id="np-date" type="date" value="${esc(NP.date)}"></div>
+    const s5 = sec(5, "Termin", "", `<div class="nptwo"><div class="field"><label for="np-date">Data publikacji <span class="npopt">domyślnie dziś</span></label><input id="np-date" type="date" value="${esc(NP.date)}"></div>
       <div class="field"><label for="np-time">Godzina <span class="npopt">opcjonalne, domyślnie z rytmu kanału</span></label><input id="np-time" type="time" value="${esc(NP.time)}"></div></div>${gapBox}`);
     const s6 = sec(6, "Kampania ADS", `<span class="npopt">opcjonalne</span>`, `<div><button type="button" class="pill big${NP.ads ? " on" : ""}" aria-pressed="${NP.ads}" data-act="np-ads">Ten post będzie promowany</button></div>
       ${NP.ads ? `<div><p class="nplbl">Powiąż z kampanią</p><div class="nppills">${camps.length ? camps.map((c) => npPill(esc(c.name), NP.campaignId === c.id, "np-camp", c.id)).join("") : `<small class="muted">Brak kampanii. Dodaj ją w module Performance.</small>`}</div></div>` : ""}
       <p class="muted small">To powiązanie służy porządkowi w planie i raportom. Aplikacja nie łączy się z Meta Ads i niczego w niej nie uruchamia.</p>`);
     return `<div class="npback"><a href="#/studio/harmonogram">← Wróć do Content Studio</a><span class="grow"></span><small class="muted">${at ? `Szkic zapisany automatycznie, ${esc(at)}` : "Jeszcze niezapisany"}</small><span class="chip-szkic">Szkic</span></div>
-      ${U.head("Nowy post", "Jedna koncepcja, osobna wersja na każdy kanał. Do szkicu wystarczą tytuł i kanał, resztę uzupełnisz, kiedy będziesz gotowa.")}
+      ${U.head("Nowy post", "Jedna koncepcja, osobna wersja na każdy kanał. Do zapisu wystarczy kanał. Resztę uzupełnisz później: braki zostaną na liście „Do uzupełnienia przed publikacją”.")}
       <div class="npgrid"><div class="npcol" id="newpost">${s1}${s2}${s3}${s4}${s5}${s6}</div>
         <aside class="npside" aria-label="Podgląd"><section class="card"><div class="cardhead"><h2>Podgląd na żywo</h2><small class="muted">${ach ? esc(ach.name) : ""}</small></div><div id="np-pv">${npPreviewHtml()}</div></section>
-        <section class="card"><div class="cardhead"><h2>Gotowość do publikacji</h2></div><div id="np-checks">${npChecksHtml()}</div></section></aside></div>
+        <section class="card"><div class="cardhead"><h2>Gotowość do publikacji</h2></div><div id="np-checks">${npChecksHtml()}</div><p class="muted small npnote">Braki nie blokują zapisu. Trafią na listę „Do uzupełnienia przed publikacją” w karcie posta.</p></section></aside></div>
       <div class="npbar"><button type="button" class="btn danger ghost" data-act="np-discard">Odrzuć szkic</button><span class="grow"></span><button type="button" class="btn" data-act="np-save">Zapisz szkic</button>${RL().approval() ? "" : `<button type="button" class="btn primary" data-act="np-plan">Zaplanuj</button>`}</div>`;
   }
   CT.actions["np-discard"] = () => U.confirm("Odrzucić ten szkic nowego posta? Wpisane dane przepadną.", "Odrzuć szkic", () => { DR.del(NEW_KEY); U.state.newPostPrefill = null; U.state.newPostDate = null; NP = null; CT.render(); window.scrollTo(0, 0); }, true);
@@ -225,28 +225,38 @@
     if (created.length) { NP.assetIds = NP.assetIds.concat(created.map((a) => a.id)); npRerender(); }
   }
   CT.actions["np-upload"] = (el) => npUpload(el.files);
-  /* Zapis: draft = tylko tytuł i kanał; plan = komplet danych i status „zaplanowany”. */
-  function npCreate(plan) {
-    const miss = [];
-    if (!NP.title.trim()) miss.push("roboczy tytuł");
-    if (!NP.channelIds.length) miss.push("co najmniej jeden kanał");
-    if (!NP.date) miss.push("datę publikacji");
-    if (plan) {
-      if (!NP.pillarId) miss.push("filar treści");
-      NP.channelIds.forEach((id) => { const b = NP.byCh[id]; if (!(b.text || "").trim() && !NP.assetIds.length) miss.push(`tekst lub grafikę w wersji: ${U.nameOf("channels", id)}`); });
-    }
-    NP.channelIds.forEach((id) => { const b = NP.byCh[id]; if ((b.link || "").trim() && !/^https?:\/\//i.test(b.link.trim())) miss.push(`poprawny link (http lub https) w wersji: ${U.nameOf("channels", id)}`); });
-    if (miss.length) { U.toast("Uzupełnij: " + miss.join("; ") + "."); return; }
+  /* Zapis nie wymaga kompletu: blokują tylko brak kanału i błędny link. Braki trafiają do listy „Do uzupełnienia przed publikacją”
+     (RL().todo). „Zaplanuj” z brakami pyta o potwierdzenie. Brak tytułu zastępuje „Bez tytułu, {data}”, brak daty: dzisiejsza. */
+  function npMissing() {
+    const m = [];
+    if (!NP.title.trim()) m.push("tytuł roboczy");
+    if (!NP.pillarId) m.push("filar treści");
+    NP.channelIds.forEach((id) => { const b = NP.byCh[id]; if (!(b.text || "").trim()) m.push(`tekst (${U.nameOf("channels", id)})`); });
+    if (!NP.assetIds.length) m.push("grafika");
+    return m;
+  }
+  function npCreate(plan, confirmed) {
+    const bad = [];
+    if (!NP.channelIds.length) bad.push("zaznacz co najmniej jeden kanał");
+    NP.channelIds.forEach((id) => { const b = NP.byCh[id]; if ((b.link || "").trim() && !/^https?:\/\//i.test(b.link.trim())) bad.push(`popraw link (http lub https) w wersji: ${U.nameOf("channels", id)}`); });
+    if (bad.length) { U.toast("Nie można zapisać: " + bad.join("; ") + "."); return; }
     if (R().isStale()) { U.toast("Dane zmieniono w innej karcie. Kliknij „Odśwież”, a potem zapisz ponownie."); return; }
+    const miss = npMissing();
+    if (plan && miss.length && !confirmed) {
+      U.confirm(`Brakuje: ${miss.join(", ")}. Oznaczyć jako zaplanowany mimo to? Braki zostaną na liście „Do uzupełnienia przed publikacją”.`, "Zaplanuj mimo braków", () => npCreate(true, true));
+      return;
+    }
+    const date = NP.date || D.today();
     const first = R().get("channels", NP.channelIds[0]);
-    const base = { title: NP.title.trim(), brandId: NP.brandId || (first && first.brandId) || "", pillarId: NP.pillarId, goal: NP.goal, concept: NP.concept.trim(), topicId: NP.topicId,
+    const base = { title: NP.title.trim() || `Bez tytułu, ${D.fmtDay(date)}`, brandId: NP.brandId || (first && first.brandId) || "", pillarId: NP.pillarId, goal: NP.goal, concept: NP.concept.trim(), topicId: NP.topicId,
       campaignId: NP.ads ? NP.campaignId : "", notes: NP.occasion.trim() ? `Okazja lub kampania: ${NP.occasion.trim()}` : "" };
     const vlist = NP.channelIds.map((channelId) => { const b = NP.byCh[channelId];
-      return { channelId, format: b.format, text: b.text || "", hashtags: (b.hashtags || "").trim(), link: (b.link || "").trim(), assetIds: NP.assetIds, date: NP.date, time: NP.time || undefined }; });
+      return { channelId, format: b.format, text: b.text || "", hashtags: (b.hashtags || "").trim(), link: (b.link || "").trim(), assetIds: NP.assetIds, date, time: NP.time || undefined }; });
     const { post, versions } = R().createPost(base, vlist);
     if (plan) versions.forEach((v) => R().schedule(v.id));
     DR.del(NEW_KEY); U.state.newPostPrefill = null; U.state.newPostDate = null; NP = null;
-    U.toast(plan ? `Utworzono post i oznaczono jako zaplanowany: ${versions.length} ${U.plural(versions.length, "wersja", "wersje", "wersji")}.` : "Zapisano szkic posta.");
+    const tail = miss.length ? ` Do uzupełnienia: ${miss.join(", ")}.` : "";
+    U.toast((plan ? `Utworzono post i oznaczono jako zaplanowany: ${versions.length} ${U.plural(versions.length, "wersja", "wersje", "wersji")}.` : "Zapisano szkic posta.") + tail);
     CT.go(`post/${post.id}?v=${versions[0].id}`);
   }
   CT.actions["np-save"] = () => npCreate(false);
@@ -367,59 +377,119 @@
     return `<div class="notice warn"><b>Niezapisane zmiany: zapisz albo odrzuć.</b>${d.at ? ` <span class="small">Szkic z ${esc(D.fmtTs(d.at))}.</span>` : ""}</div>`;
   }
 
+  /* Karta posta w tym samym układzie co „Nowy post”: numerowane sekcje po lewej (1 Pomysł, 2 Kanały i wersje, 3 Treść, 4 Grafiki, 5 Termin,
+     6 Kampania ADS, potem Status i publikacja, Komentarze, Historia), po prawej podgląd i „Gotowość do publikacji” z przebiegiem workflow.
+     Mechanika szkiców bez zmian: pola wersji mają id v-* i data-live (szkic wersji), pola posta data-k wewnątrz #postform (szkic posta).
+     Pigułki filaru, celu, kampanii i formatu zapisują wartość do ukrytego pola i przerysowują widok. */
+  const ED_FLOW = [["szkic", "Szkic"], ["w_przygotowaniu", "W przygotowaniu"], ["zaplanowany", "Zaplanowany"], ["opublikowany", "Opublikowany"]];
+  const ED_IDX = { szkic: 0, w_przygotowaniu: 1, do_akceptacji: 1, poprawki: 1, zatwierdzony: 2, zaplanowany: 2, opublikowany: 3 };
+  const ED_GOALS = ["Zasięg", "Zapisy", "Ruch na stronie", "Wizerunek"];
+  const checksListHtml = (list) => `<ul class="npchecks">${list.map((k) => `<li><span class="npmark ${k.st}">${k.st === "ok" ? "✓" : k.st === "no" ? "!" : "–"}</span><span class="grow">${esc(k.text)}</span><small class="muted">${esc(k.kind)}</small></li>`).join("")}</ul>`;
+  function edChecks(pv, cur) {
+    const L = (text, kind, st) => ({ text, kind, st });
+    return [L("Tytuł roboczy", "przed publikacją", pv.title && !/^Bez tytułu/.test(pv.title) ? "ok" : "no"), L("Filar treści", "przed publikacją", pv.pillarId ? "ok" : "no"),
+      L("Tekst posta", "przed publikacją", (cur.text || "").trim() ? "ok" : "no"), L("Grafika", "zalecane", (cur.assetIds || []).length ? "ok" : "pend"),
+      L("Termin publikacji", "do zaplanowania", cur.date ? "ok" : "pend"), L("Kampania ADS", "opcjonalne", pv.campaignId ? "ok" : "pend")];
+  }
+  function edChecksHtml(pv, cur, v) {
+    const idx = ED_IDX[v.status];
+    const flow = idx == null ? `<p class="muted small">Wersja anulowana.</p>` : `<ol class="edflow" aria-label="Przebieg workflow">${ED_FLOW.map(([k, l], i) => `<li class="${i < idx ? "done" : i === idx ? "now" : ""}"><i>${i < idx ? "✓" : i + 1}</i><span>${esc(l)}</span></li>`).join("")}</ol>`;
+    const list = edChecks(pv, cur);
+    const todo = list.filter((k) => k.st !== "ok" && ["przed publikacją", "zalecane"].includes(k.kind)).map((k) => k.text);
+    return `${flow}${checksListHtml(list)}${v.status === "opublikowany" ? "" : todo.length ? `<div class="todonote"><b>Do uzupełnienia przed publikacją:</b> ${todo.map((x) => `<span class="todochip">${esc(x)}</span>`).join("")}</div>` : `<p class="muted small npnote">Komplet: można planować i publikować.</p>`}`;
+  }
+  const edPostVals = (p) => { const d = ro() ? null : pDraft(p.id); return d ? { ...p, ...d.vals } : p; };
+  function edState() {
+    const lab = document.getElementById("ed-state"); if (!lab) return;
+    const pf = document.getElementById("postform"); const vf = document.getElementById("verform");
+    const p = pf && R().get("posts", pf.dataset.pid); const v = vf && R().get("versions", vf.dataset.vid);
+    const pd = p && !ro() ? pDraft(p.id) : null;
+    lab.textContent = (v && isDirty(v)) || (pd && differs(pd.vals, p)) ? "Niezapisane zmiany" : "Zapisane";
+  }
+  function edLive() {
+    const pf = document.getElementById("postform"); const vf = document.getElementById("verform"); if (!pf || !vf) return;
+    const v = R().get("versions", vf.dataset.vid); const p = R().get("posts", pf.dataset.pid); if (!v || !p) return;
+    const cur = current(v); const pv = edPostVals(p); const ch = R().get("channels", cur.channelId);
+    const ck = document.getElementById("ed-checks"); if (ck) ck.innerHTML = edChecksHtml(pv, cur, v);
+    const cnt = document.getElementById("ed-count"); if (cnt) { const lim = npLimit(ch); const n = (cur.text || "").length; cnt.textContent = lim ? `${n.toLocaleString("pl-PL")} / ${lim.toLocaleString("pl-PL")}` : String(n); cnt.classList.toggle("over", !!lim && n > lim); }
+    const pvEl = document.getElementById("livepv"); if (pvEl) { pvEl.innerHTML = U.preview(cur, pv, ch, U.state.device); U.hydrate(pvEl); }
+  }
+
   function viewEdit(r) {
     const p = R().get("posts", r.parts[1]);
     if (!p) return U.head("Nie znaleziono posta") + U.empty("Ten post nie istnieje albo został usunięty.", `<a class="btn" href="#/studio/posty">Karty postów</a>`);
     const vs = R().list("versions", (v) => v.postId === p.id).sort((a, b) => ((R().get("channels", a.channelId) || {}).order || 0) - ((R().get("channels", b.channelId) || {}).order || 0));
     let vid = r.q.get("v"); if (!vs.some((v) => v.id === vid)) vid = vs[0] && vs[0].id;
     const v = vs.find((x) => x.id === vid);
-    const role = R().role(); const ro = role === "przelozony";
+    const role = R().role(); const ro = role === "przelozony"; const dis = ro ? "disabled" : "";
     const pd = ro ? null : pDraft(p.id);
     const pDirty = !!pd && differs(pd.vals, p);
+    const pv = pDirty ? { ...p, ...pd.vals } : p;
     const tabs = vs.map((x) => { const ch = R().get("channels", x.channelId); return `<a class="vtab${x.id === vid ? " on" : ""}" href="#/post/${p.id}?v=${x.id}">${U.mono(ch, "sm")}<span>${esc(ch ? ch.name : "Kanał")}</span>${U.dot(RL().displayStatus(x))}${!ro && x.id !== vid && isDirty(x) ? `<span class="tag" title="Niezapisane zmiany w tej wersji">szkic</span>` : ""}</a>`; }).join("");
-    let left = `<div class="crumbs"><a href="#/studio/posty">Karty postów</a> / ${esc(p.title)}</div>
-      <section class="card"><div class="cardhead"><h2>Post: koncepcja</h2>${ro ? "" : `<button type="button" class="btn ghost small danger" data-act="post-del" data-id="${p.id}">Usuń post</button>`}</div>
-        ${pDirty ? draftNotice(pd, p, "post-draft-keep", "post-draft-drop", p.id, "Post") : ""}
-        <form id="postform">${U.fieldsHtml(POST_FIELDS, pDirty ? { ...p, ...pd.vals } : p)}${ro ? "" : `<div class="dfoot"><span class="grow"></span>${pDirty && !pd.conflict ? `<button type="button" class="btn ghost" data-act="post-draft-drop" data-id="${p.id}">Odrzuć zmiany</button>` : ""}<button class="btn" type="submit">Zapisz post</button></div>`}</form></section>
-      <section class="card"><div class="cardhead"><h2>Wersje kanałowe</h2>${ro ? "" : `<button type="button" class="btn small" data-act="ver-add" data-id="${p.id}">Dodaj wersję</button>`}</div><div class="vtabs">${tabs || `<p class="muted small">Brak wersji. Dodaj pierwszą.</p>`}</div></section>`;
-    let right = "";
+    const sec = (n, title, right, body) => `<section class="card npsec"><div class="nph"><span class="npnum">${n}</span><h2>${esc(title)}</h2>${right ? `<span class="npr btnrow">${right}</span>` : ""}</div>${body}</section>`;
+    const pillBtn = (act, k, val, label, on) => `<button type="button" class="pill${on ? " on" : ""}" aria-pressed="${on}" data-act="${act}" data-fk="${k}" data-val="${esc(val)}" ${dis}>${esc(label)}</button>`;
+    const pillars = R().list("pillars"); const goals = !pv.goal || ED_GOALS.includes(pv.goal) ? ED_GOALS : ED_GOALS.concat(pv.goal);
+    const camps = R().list("campaigns"); const adsOpen = !!pv.campaignId || U.state.edAds === p.id;
+    const topics = R().list("topics", (t) => t.id === pv.topicId || (t.status !== "wykorzystany" && (!t.targets || !t.targets.length || t.targets.includes("social"))));
+    const brandSel = `<div class="field"><label for="pf-brand">Marka <span class="npreq">wymagane</span></label><select id="pf-brand" data-k="brandId" ${dis}>${U.opt.brands().map(([id, n]) => `<option value="${esc(id)}" ${id === pv.brandId ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`;
+    const s1 = sec(1, "Pomysł", ro ? "" : `<button type="button" class="btn ghost small danger" data-act="post-del" data-id="${p.id}">Usuń post</button>`, `${pDirty ? draftNotice(pd, p, "post-draft-keep", "post-draft-drop", p.id, "Post") : ""}
+      <form id="postform" data-pid="${p.id}" class="npform">
+        <div class="field"><label for="pf-title">Roboczy tytuł <span class="npreq">przed publikacją</span></label><input id="pf-title" data-k="title" type="text" maxlength="160" value="${esc(pv.title)}" ${dis}></div>
+        <div class="nptwo"><div><p class="nplbl">Filar treści <span class="npreq">przed publikacją</span></p><div class="nppills">${pillars.map((x) => pillBtn("post-set", "pillarId", x.id, x.name, pv.pillarId === x.id)).join("") || `<small class="muted">Brak filarów.</small>`}</div></div>
+        <div><p class="nplbl">Cel posta <span class="npopt">opcjonalne</span></p><div class="nppills">${goals.map((g) => pillBtn("post-set", "goal", g, g, pv.goal === g)).join("")}</div></div></div>
+        <input type="hidden" data-k="pillarId" value="${esc(pv.pillarId || "")}"><input type="hidden" data-k="goal" value="${esc(pv.goal || "")}"><input type="hidden" data-k="campaignId" value="${esc(pv.campaignId || "")}">
+        <div class="nptwo">${brandSel}<div class="field"><label for="pf-topic">Temat z banku tematów <span class="npopt">opcjonalne</span></label><select id="pf-topic" data-k="topicId" ${dis}><option value="">Bez tematu z banku</option>${topics.map((t) => `<option value="${esc(t.id)}" ${pv.topicId === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></div></div>
+        <div class="field"><label for="pf-concept">Opis koncepcji <span class="npopt">opcjonalne</span></label><textarea id="pf-concept" data-k="concept" rows="3" ${dis}>${esc(pv.concept || "")}</textarea></div>
+        <div class="field"><label for="pf-notes">Uwagi wewnętrzne (post) <span class="npopt">opcjonalne</span></label><textarea id="pf-notes" data-k="notes" rows="2" ${dis}>${esc(pv.notes || "")}</textarea></div>
+        ${ro ? "" : `<div class="btnrow">${pDirty && !pd.conflict ? `<button type="button" class="btn ghost small" data-act="post-draft-drop" data-id="${p.id}">Odrzuć zmiany posta</button>` : ""}<button class="btn small" type="submit">Zapisz post</button></div>`}
+      </form>`);
+    const s2 = sec(2, "Kanały i wersje", ro ? "" : `<button type="button" class="btn small" data-act="ver-add" data-id="${p.id}">Dodaj wersję</button>`,
+      `<div class="vtabs">${tabs || `<p class="muted small">Brak wersji. Dodaj pierwszą.</p>`}</div><p class="muted small">Każdy kanał ma własną wersję: osobny tekst, format, termin i status. Wszystkie należą do tego posta.</p>`);
+    let verSecs = ""; let right = "";
     if (v) {
       const cur = current(v); const ch = R().get("channels", cur.channelId);
       const dirty = !ro && isDirty(v);
       const assets = (cur.assetIds || []).map((id) => R().get("assets", id)).filter(Boolean);
-      const dis = ro ? "disabled" : "";
       const warn = RL().warnings(cur).concat(RL().issues(cur).map((x) => "Uwaga: " + x));
-      left += `<section class="card" id="verform" data-vid="${v.id}"><div class="cardhead"><h2>Wersja: ${esc(ch ? ch.name : "")}</h2>
-          ${ro ? "" : `<span class="btnrow"><button type="button" class="btn ghost small" data-act="ver-dup" data-id="${v.id}">Duplikuj wersję</button><button type="button" class="btn ghost small danger" data-act="ver-del" data-id="${v.id}">Usuń wersję</button></span>`}</div>
-        ${dirty ? draftNotice(vDraft(v), v, "ver-draft-keep", "ver-discard", v.id, "Wersja") : ""}
+      const fmts = npFormats(ch).includes(cur.format) ? npFormats(ch) : npFormats(ch).concat(cur.format);
+      const lim = npLimit(ch); const n = (cur.text || "").length;
+      const r0 = (ch && ch.rhythm) || {}; const hasRhythm = (r0.feedDays && r0.feedDays.length) || r0.noFeedWeekend || (r0.storiesDays && r0.storiesDays.length);
+      const slots = ch && hasRhythm && !ro ? RL().planDays(ch.id, cur.format === "Stories").slice(0, 3) : [];
+      const gapBox = slots.length ? `<div class="npgap"><span><b>Wolne miejsca w rytmie ${esc(ch.name)}:</b> ${slots.map((d) => `${D.DOW_FULL[D.dow(d)]} ${esc(D.fmtDay(d))}`).join(", ")}</span>${slots.map((d) => `<button type="button" class="btn small" data-act="ver-slot" data-id="${v.id}" data-date="${d}">Wybierz ${esc(D.DOW_FULL[D.dow(d)])} ${esc(D.fmtDay(d))}</button>`).join("")}</div>` : "";
+      const tpl = R().get("gfxTemplates", v.templateId);
+      const s3 = sec(3, `Treść: ${ch ? ch.name : ""}`, ro ? "" : `<button type="button" class="btn ghost small" data-act="ver-dup" data-id="${v.id}">Duplikuj wersję</button><button type="button" class="btn ghost small danger" data-act="ver-del" data-id="${v.id}">Usuń wersję</button>`,
+        `${dirty ? draftNotice(vDraft(v), v, "ver-draft-keep", "ver-discard", v.id, "Wersja") : ""}
         ${warn.length ? `<div class="notice">${warn.map(esc).join("<br>")}</div>` : ""}
-        <div class="fgrid">
-          <div class="field"><label for="v-channelId">Kanał</label><select id="v-channelId" data-live ${dis}>${U.opt.channels().map(([id, n]) => `<option value="${id}" ${id === cur.channelId ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-          <div class="field"><label for="v-format">Format</label><select id="v-format" data-live ${dis}>${CT.config.postFormats.map((f) => `<option ${f === cur.format ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
-          <div class="field"><label for="v-date">Data publikacji *</label><input id="v-date" type="date" value="${esc(cur.date)}" data-live ${dis}></div>
-          <div class="field"><label for="v-time">Godzina</label><input id="v-time" type="time" value="${esc(cur.time || "")}" data-live ${dis}></div>
-          <div class="field wide"><label for="v-text">Tekst posta</label><textarea id="v-text" rows="7" data-live ${dis}>${esc(cur.text)}</textarea><small class="hint">${(cur.text || "").length} znaków</small></div>
-          <div class="field wide"><label for="v-cta">CTA</label><input id="v-cta" value="${esc(cur.cta)}" data-live ${dis}></div>
-          <div class="field"><label for="v-hashtags">Hashtagi</label><input id="v-hashtags" value="${esc(cur.hashtags)}" data-live ${dis}></div>
-          <div class="field"><label for="v-link">Link</label><input id="v-link" type="url" value="${esc(cur.link)}" placeholder="https://" data-live ${dis}></div>
-          <div class="field wide"><label for="v-internalNotes">Uwagi wewnętrzne (wersja)</label><textarea id="v-internalNotes" rows="2" data-live ${dis}>${esc(cur.internalNotes)}</textarea></div>
-        </div>
-        <h4 class="fsec">Materiały</h4>
-        ${(() => { const tp = R().get("gfxTemplates", v.templateId); return tp ? `<p class="gfxnote">Szablon grafiki: <b>${esc(tp.name)}</b> (${esc(tp.format)}) · <a href="#/brand/szablony">Bank szablonów</a>${tp.link && /^https?:\/\//i.test(tp.link) ? ` · <a href="${esc(tp.link)}" target="_blank" rel="noopener noreferrer">Otwórz plik</a>` : ""}</p>` : ""; })()}
-        <div class="matlist">${assets.length ? assets.map((a) => { const fc = RL().fileChecks(a, cur);
-          return `<div class="mat"><div class="matth">${U.thumb(a)}</div><div class="matinfo"><b>${esc(a.name)}</b><small>${esc(a.type)}${a.width ? `, ${a.width}×${a.height}` : ""}${a.ratio ? ` (${esc(a.ratio)})` : ""}</small>${fc.map((x) => `<small class="warntext">${esc(x)}</small>`).join("")}</div>${ro ? "" : `<button type="button" class="icon" data-act="ver-unlink" data-id="${a.id}" aria-label="Odłącz materiał">×</button>`}</div>`; }).join("") : `<p class="muted small">Brak materiałów w tej wersji.</p>`}</div>
-        ${ro ? "" : `<div class="btnrow"><button type="button" class="btn small" data-act="ver-pick" data-id="${v.id}">Dodaj z biblioteki</button><label class="btn small">Wgraj plik<input type="file" multiple hidden accept="image/*,video/*,application/pdf" data-act-change="ver-upload" data-id="${v.id}"></label></div>`}
-        ${ro ? "" : `<div class="dfoot sticky-save"><span class="muted small">${dirty ? "Niezapisane zmiany" : "Zapisane"}</span><span class="grow"></span>${dirty ? `<button type="button" class="btn ghost" data-act="ver-discard" data-id="${v.id}">Odrzuć zmiany</button>` : ""}<button type="button" class="btn primary" data-act="ver-save" data-id="${v.id}">Zapisz wersję</button></div>`}
-      </section>
-      ${processBlock(v, cur)}${commentsBlock(v)}${historyBlock(v, p)}`;
+        <div class="field"><label for="v-channelId">Kanał wersji</label><select id="v-channelId" data-live ${dis}>${U.opt.channels().map(([id, nm]) => `<option value="${id}" ${id === cur.channelId ? "selected" : ""}>${esc(nm)}</option>`).join("")}</select></div>
+        <div><p class="nplbl">Format publikacji w tym kanale</p><div class="nppills">${fmts.map((f) => pillBtn("ver-fmt", "format", f, f, cur.format === f).replace('data-fk="format"', `data-id="${v.id}"`)).join("")}</div><input type="hidden" id="v-format" data-live value="${esc(cur.format)}"><p class="muted small npmt">${esc(NP_FMT_HINT[cur.format] || "")}</p></div>
+        <div class="field"><label class="nplabrow" for="v-text">Tekst posta <span class="npopt">do zaplanowania potrzebny tekst lub grafika</span><span class="npcount${lim && n > lim ? " over" : ""}" id="ed-count">${lim ? `${n.toLocaleString("pl-PL")} / ${lim.toLocaleString("pl-PL")}` : n}</span></label><textarea id="v-text" rows="8" data-live ${dis}>${esc(cur.text)}</textarea></div>
+        <div class="field"><label for="v-cta">CTA <span class="npopt">opcjonalne</span></label><input id="v-cta" value="${esc(cur.cta)}" data-live ${dis}></div>
+        <div class="nptwo"><div class="field"><label for="v-hashtags">Hasztagi <span class="npopt">opcjonalne</span></label><input id="v-hashtags" value="${esc(cur.hashtags)}" data-live ${dis}></div>
+        <div class="field"><label for="v-link">Link w poście <span class="npopt">opcjonalne</span></label><input id="v-link" type="url" value="${esc(cur.link)}" placeholder="https://" data-live ${dis}></div></div>
+        <div class="field"><label for="v-internalNotes">Uwagi wewnętrzne (wersja) <span class="npopt">opcjonalne</span></label><textarea id="v-internalNotes" rows="2" data-live ${dis}>${esc(cur.internalNotes)}</textarea></div>`);
+      const s4 = sec(4, "Grafiki i pliki", "", `${tpl ? `<p class="gfxnote">Szablon grafiki: <b>${esc(tpl.name)}</b> (${esc(tpl.format)}) · <a href="#/brand/szablony">Bank szablonów</a>${tpl.link && /^https?:\/\//i.test(tpl.link) ? ` · <a href="${esc(tpl.link)}" target="_blank" rel="noopener noreferrer">Otwórz plik</a>` : ""}</p>` : ""}
+        <div class="npdrop" id="ed-drop">${assets.length ? assets.map((a) => { const fc = RL().fileChecks(a, cur);
+          return `<div class="npasset"><span class="npth">${U.thumb(a)}</span><span class="grow"><b>${esc(a.name)}</b><small class="muted">${esc([a.type, a.width ? `${a.width}×${a.height}` : "", a.ratio].filter(Boolean).join(", "))}</small>${fc.map((x) => `<small class="warntext">${esc(x)}</small>`).join("")}</span>${ro ? "" : `<button type="button" class="btn small ghost" data-act="ver-unlink" data-id="${a.id}">Usuń z wersji</button>`}</div>`; }).join("") : `<p class="muted">Brak materiałów w tej wersji. Przeciągnij tu plik albo użyj przycisków poniżej.</p>`}</div>
+        ${ro ? "" : `<div class="btnrow"><label class="btn small primary">Wgraj z dysku<input type="file" multiple hidden accept="image/*,video/*,application/pdf" data-act-change="ver-upload" data-id="${v.id}"></label><button type="button" class="btn small" data-act="ver-pick" data-id="${v.id}">Wybierz z biblioteki</button></div>`}`);
+      const s5 = sec(5, "Termin", "", `<div class="nptwo"><div class="field"><label for="v-date">Data publikacji <span class="npreq">wymagane</span></label><input id="v-date" type="date" value="${esc(cur.date)}" data-live ${dis}></div>
+        <div class="field"><label for="v-time">Godzina <span class="npopt">opcjonalne</span></label><input id="v-time" type="time" value="${esc(cur.time || "")}" data-live ${dis}></div></div>${gapBox}`);
+      verSecs = `<div id="verform" class="npcol" data-vid="${v.id}">${s3}${s4}${s5}</div>`;
       const dev = U.state.device;
-      right = `<div class="pvpanel"><div class="pvbar"><b>Podgląd</b><span class="muted small">${esc(ch ? CT.config.platforms[ch.platform].label : "")}</span><span class="grow"></span>
+      right = `<section class="card pvpanel"><div class="pvbar"><h2>Podgląd na żywo</h2><span class="muted small">${esc(ch ? CT.config.platforms[ch.platform].label : "")}</span><span class="grow"></span>
         <div class="segs"><button class="seg${dev === "mobile" ? " on" : ""}" data-act="pv-dev" data-dev="mobile">Telefon</button><button class="seg${dev === "desktop" ? " on" : ""}" data-act="pv-dev" data-dev="desktop">Komputer</button></div></div>
-        <div id="livepv">${U.preview(cur, p, ch, dev)}</div><p class="muted small">Podgląd poglądowy. Wygląd w aplikacji platformy może się różnić.</p></div>`;
+        <div id="livepv">${U.preview(cur, pv, ch, dev)}</div><p class="muted small">Podgląd poglądowy. Wygląd w aplikacji platformy może się różnić.</p></section>
+        <section class="card"><div class="cardhead"><h2>Gotowość do publikacji</h2></div><div id="ed-checks">${edChecksHtml(pv, cur, v)}</div></section>`;
     } else {
-      right = `<div class="pvpanel">${U.empty("Dodaj wersję kanałową, żeby zobaczyć podgląd.")}</div>`;
+      right = `<section class="card">${U.empty("Dodaj wersję kanałową, żeby zobaczyć podgląd i gotowość.")}</section>`;
     }
-    return `<div class="editor"><div class="ed-left">${left}</div><aside class="ed-right">${right}</aside></div>`;
+    const s6 = sec(6, "Kampania ADS", `<span class="npopt">opcjonalne</span>`, `<div><button type="button" class="pill big${adsOpen ? " on" : ""}" aria-pressed="${adsOpen}" data-act="post-ads" ${dis}>Ten post będzie promowany</button></div>
+      ${adsOpen ? `<div><p class="nplbl">Powiąż z kampanią</p><div class="nppills">${camps.length ? camps.map((c) => pillBtn("post-set", "campaignId", c.id, c.name, pv.campaignId === c.id)).join("") : `<small class="muted">Brak kampanii. Dodaj ją w module Performance.</small>`}</div></div>` : ""}
+      <p class="muted small">To powiązanie służy porządkowi w planie i raportom. Aplikacja nie łączy się z Meta Ads i niczego w niej nie uruchamia. Zapis razem z postem (sekcja 1).</p>`);
+    const bar = v && !ro ? `<div class="npbar">${isDirty(v) ? `<button type="button" class="btn ghost danger" data-act="ver-discard" data-id="${v.id}">Odrzuć zmiany wersji</button>` : ""}<span class="grow"></span><span class="muted small" id="ed-state">${isDirty(v) || pDirty ? "Niezapisane zmiany" : "Zapisane"}</span><button type="button" class="btn primary" data-act="card-save">Zapisz zmiany</button></div>` : "";
+    const sub = [U.nameOf("brands", pv.brandId), pv.pillarId ? U.nameOf("pillars", pv.pillarId) : ""].filter(Boolean).join(", ");
+    return `<div class="npback"><a href="#/studio/posty">← Karty postów</a><span class="grow"></span>${v ? U.badge(RL().displayStatus(v)) : ""}</div>
+      ${U.head(p.title, `${esc(sub)}${sub ? ". " : ""}${vs.length} ${U.plural(vs.length, "wersja kanałowa", "wersje kanałowe", "wersji kanałowych")}.`)}
+      <div class="npgrid"><div class="npcol">${s1}${s2}${verSecs}${s6}${v ? processBlock(v, current(v)) + commentsBlock(v) + historyBlock(v, p) : ""}</div><aside class="npside" aria-label="Podgląd i gotowość">${right}</aside></div>${bar}`;
   }
 
   CT.views["post"] = (r) => (r.parts[1] === "new" ? viewNew() : viewEdit(r));
@@ -437,8 +507,8 @@
       });
       /* Każda zmiana pól posta trafia do szkicu: przerysowanie widoku jej nie skasuje. */
       const keepPost = () => { const p = R().get("posts", pid); if (p && !ro()) putDraft(pKey(pid), p, U.readFields(pf, POST_FIELDS)); };
-      pf.addEventListener("input", keepPost);
-      pf.addEventListener("change", keepPost);
+      pf.addEventListener("input", () => { keepPost(); edLive(); edState(); });
+      pf.addEventListener("change", () => { keepPost(); edLive(); edState(); });
     }
     const vf = document.getElementById("verform"); if (!vf) return;
     const vid = vf.dataset.vid;
@@ -446,12 +516,16 @@
       if (!e.target.hasAttribute("data-live")) return;
       const v = R().get("versions", vid); if (!v) return;
       putVDraft(v, readVersionForm(v));
-      const cur = current(v); const ch = R().get("channels", cur.channelId);
-      const pv = document.getElementById("livepv"); if (pv) { pv.innerHTML = U.preview(cur, R().get("posts", v.postId), ch, U.state.device); U.hydrate(pv); }
-      if (e.target.id === "v-text") { const h = e.target.parentElement.querySelector(".hint"); if (h) h.textContent = `${e.target.value.length} znaków`; }
-      const lab = vf.querySelector(".sticky-save .muted"); if (lab) lab.textContent = isDirty(v) ? "Niezapisane zmiany" : "Zapisane";
+      edLive();
+      edState();
     });
     vf.addEventListener("change", (e) => { if (e.target.hasAttribute("data-live") && e.target.tagName === "SELECT") CT.render(); });
+    const drop = document.getElementById("ed-drop");
+    if (drop && !ro()) {
+      drop.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); drop.classList.add("over"); } });
+      drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+      drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer && e.dataTransfer.files.length) CT.actions["ver-upload"]({ files: e.dataTransfer.files, dataset: { id: vid } }); });
+    }
     /* Wpisywany komentarz i odpowiedź też są szkicem. */
     const v0 = R().get("versions", vid);
     const cmText = document.getElementById("cm-text"); const cmTarget = document.getElementById("cm-target");
@@ -485,6 +559,51 @@
     if (!vals.date) { U.toast("Wybierz datę publikacji."); return; }
     const res = R().saveVersion(v.id, vals); DR.del(vKey(v));
     U.toast(res.invalidated ? `Zapisano. Zmieniono zatwierdzoną wersję: ${invalidMsg()}` : "Zapisano wersję.");
+  };
+  /* Pigułki w karcie: wartość trafia do ukrytego pola posta (szkic posta) i widok się przerysowuje. */
+  CT.actions["post-set"] = (el) => {
+    const pf = document.getElementById("postform"); if (!pf || ro()) return;
+    const inp = pf.querySelector(`input[data-k="${el.dataset.fk}"]`); if (!inp) return;
+    inp.value = inp.value === el.dataset.val ? "" : el.dataset.val;
+    const p = R().get("posts", pf.dataset.pid); if (p) putDraft(pKey(p.id), p, U.readFields(pf, POST_FIELDS));
+    CT.render();
+  };
+  CT.actions["post-ads"] = () => {
+    const pf = document.getElementById("postform"); if (!pf || ro()) return;
+    const inp = pf.querySelector('[data-k="campaignId"]'); const pid = pf.dataset.pid;
+    if (inp && inp.value) { inp.value = ""; U.state.edAds = null; const p = R().get("posts", pid); if (p) putDraft(pKey(pid), p, U.readFields(pf, POST_FIELDS)); }
+    else U.state.edAds = U.state.edAds === pid ? null : pid;
+    CT.render();
+  };
+  CT.actions["ver-fmt"] = (el) => {
+    const v = vOf(el); if (!v || ro()) return;
+    const hid = document.getElementById("v-format"); if (hid) hid.value = el.dataset.val;
+    putVDraft(v, readVersionForm(v)); CT.render();
+  };
+  CT.actions["ver-slot"] = (el) => {
+    const v = vOf(el); if (!v || ro()) return;
+    const d = document.getElementById("v-date"); if (d) d.value = el.dataset.date;
+    putVDraft(v, readVersionForm(v)); CT.render();
+  };
+  /* „Zapisz zmiany” na dole karty: zapisuje szkic posta (jeśli jest) i szkic wersji. */
+  CT.actions["card-save"] = () => {
+    const pf = document.getElementById("postform"); const vf = document.getElementById("verform"); let saved = 0;
+    if (pf) {
+      const pid = pf.dataset.pid; const p = R().get("posts", pid); const d = pDraft(pid);
+      if (d && d.conflict) { U.toast(CONFLICT_MSG); return; }
+      if (p && d && differs(d.vals, p)) {
+        if (!d.vals.title || !d.vals.brandId) { U.toast("Uzupełnij temat i markę."); return; }
+        R().savePost(pid, d.vals); DR.del(pKey(pid)); saved++;
+      }
+    }
+    if (vf) {
+      const v = R().get("versions", vf.dataset.vid);
+      if (v) { syncDraft(v); if (inConflict(v)) { U.toast(CONFLICT_MSG); return; }
+        if (isDirty(v)) { const vals = vDraft(v).vals; if (!vals.date) { U.toast("Wybierz datę publikacji."); return; }
+          const res = R().saveVersion(v.id, vals); DR.del(vKey(v)); saved++; if (res.invalidated) { U.toast(`Zapisano. Zmieniono zatwierdzoną wersję: ${invalidMsg()}`); return; } } }
+    }
+    U.toast(saved ? "Zapisano zmiany." : "Brak zmian do zapisania.");
+    if (!saved) edState();
   };
   CT.actions["ver-discard"] = (el) => { const v = vOf(el); if (v) DR.del(vKey(v)); CT.render(); };
   CT.actions["ver-draft-keep"] = (el) => {

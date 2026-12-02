@@ -48,6 +48,24 @@ CT.rules = (() => {
     }
     return w;
   }
+  /* Lista „Do uzupełnienia przed publikacją” (wersja + jej post). Nic nie jest zapisywane. Tytuł „Bez tytułu…” to wartość zastępcza z formularza Nowy post. */
+  function todo(v) {
+    if (FINAL.includes(v.status)) return [];
+    const p = R().get("posts", v.postId) || {}; const out = [];
+    if (!p.title || /^Bez tytułu/.test(p.title)) out.push("tytuł roboczy");
+    if (!p.pillarId) out.push("filar treści");
+    if (!v.text || !v.text.trim()) out.push("tekst");
+    if (!v.assetIds || !v.assetIds.length) out.push("grafika");
+    return out;
+  }
+  /* Etap workflow wersji (do kafelka Workflow i filtra „Etap” w Kartach postów): dodania (sam temat), uzupelnienia (jest część treści, są braki z todo()), gotowe (komplet, jeszcze niezaplanowane), zaplanowane, opublikowane. Anulowane: null. */
+  function stage(v) {
+    if (v.status === "anulowany") return null;
+    if (v.status === "opublikowany") return "opublikowane";
+    if (["zaplanowany", "zatwierdzony"].includes(v.status)) return "zaplanowane";
+    if (!(v.text && v.text.trim()) && !(v.assetIds && v.assetIds.length)) return "dodania";
+    return todo(v).length ? "uzupelnienia" : "gotowe";
+  }
   function issues(v) {
     const out = [];
     if (!v.text || !v.text.trim()) out.push("brak tekstu");
@@ -208,6 +226,6 @@ CT.rules = (() => {
   };
 
   const approval = () => !!R().settings().approvalEnabled;
-  return { FINAL, approval, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues, readiness, remindDays, planDays, planSuggestions,
+  return { FINAL, approval, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues, todo, stage, readiness, remindDays, planDays, planSuggestions,
     weekAlerts, rhythmGaps, needsAttention, fileChecks, engagement };
 })();

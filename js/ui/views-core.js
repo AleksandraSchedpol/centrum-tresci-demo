@@ -156,10 +156,40 @@
       ${howto()}
       ${startCard}
       ${dashTiles()}
+      ${workflowCard()}
       <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${bestCard}${mixCard}</div></div>
       ${weekCard}<div class="dash2"><div>${nextCard}</div><div class="dash2-side">${awaitCard}</div></div>${extras}`;
   };
   CT.actions["dash-week"] = (el) => { const s = U.state; s.calMode = "week"; s.calWeek = D.weekStart(el.dataset.day); s.calStatus = ""; CT.go("studio/harmonogram"); };
+
+  /* Workflow: ile wersji kanałowych jest na którym etapie (wykres słupkowy). Liczone z danych, kliknięcie otwiera listę. */
+  const WF = [
+    ["dodania", "Do dodania", "sam temat: brak tekstu i grafiki", "var(--bad)"],
+    ["uzupelnienia", "Do uzupełnienia", "jest część treści, brakuje tekstu, grafiki, filaru lub tytułu", "var(--warn)"],
+    ["gotowe", "Gotowe do zaplanowania", "komplet, czeka na oznaczenie jako zaplanowane", "var(--ok)"],
+    ["zaplanowane", "Zaplanowane", "czeka na publikację", "#2E7D74"],
+    ["opublikowane", "Opublikowane w tym miesiącu", "potwierdzone publikacje", "var(--plum)"],
+  ];
+  function workflowCard() {
+    const ym = D.today().slice(0, 7);
+    const vs = R().list("versions", (v) => RL().inFilter(v));
+    const n = {}; WF.forEach((w) => { n[w[0]] = 0; });
+    let gapsInPlanned = 0;
+    vs.forEach((v) => { const s = RL().stage(v); if (!s) return; if (s === "opublikowane" && !v.date.startsWith(ym)) return; n[s]++; if (s === "zaplanowane" && RL().todo(v).length) gapsInPlanned++; });
+    const total = WF.reduce((a, w) => a + n[w[0]], 0); const max = Math.max(1, ...WF.map((w) => n[w[0]]));
+    const work = n.dodania + n.uzupelnienia;
+    const sum = !total ? "Brak wersji w obiegu." : work ? `${work} ${U.plural(work, "wersja wymaga", "wersje wymagają", "wersji wymaga")} pracy: ${n.dodania} do dodania, ${n.uzupelnienia} do uzupełnienia.` : "Wszystko w obiegu ma komplet treści.";
+    return `<section class="card wfcard"><div class="cardhead"><h2>Workflow</h2><span class="muted small">Liczone w wersjach kanałowych, z filtrem kanału z panelu.</span></div>
+      <p class="wfsum">${esc(sum)}</p>
+      <div class="wfrows">${WF.map(([k, label, sub, color]) => `<button type="button" class="wfrow" data-act="dash-stage" data-stage="${k}" aria-label="${esc(label)}: ${n[k]}. Otwórz listę.">
+        <span class="wfl"><b>${esc(label)}</b><small>${esc(k === "zaplanowane" && gapsInPlanned ? `${sub}, w tym z brakami: ${gapsInPlanned}` : sub)}</small></span>
+        <span class="wfbar" aria-hidden="true"><i style="width:${Math.round((n[k] / max) * 100)}%;background:${color}${n[k] ? "" : ";display:none"}"></i></span><b class="wfn">${n[k]}</b></button>`).join("")}</div></section>`;
+  }
+  CT.actions["dash-stage"] = (el) => {
+    const k = el.dataset.stage;
+    if (k === "opublikowane") { CT.go("studio/archiwum"); return; }
+    U.state.filters.posty = Object.assign({}, U.state.filters.posty, { stage: k }); CT.go("studio/posty");
+  };
 
   function dashTiles() {
     const t = D.today(); const ws = D.weekStart(t); const we = D.addDays(ws, 6);

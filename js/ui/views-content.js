@@ -115,14 +115,14 @@
     const cf = RL().channelFilter(); const bf = RL().brandFilter();
     const posts = R().list("posts", (p) => (!bf || p.brandId === bf) && (!f("brand") || p.brandId === f("brand")) && (!f("pillar") || p.pillarId === f("pillar")) && U.match(f("q"), p.title, p.concept, p.goal))
       .map((p) => ({ p, vs: R().list("versions", (v) => v.postId === p.id && (!cf || v.channelId === cf)) }))
-      .filter((x) => (!cf || x.vs.length) && (!f("status") || x.vs.some((v) => RL().displayStatus(v) === f("status"))))
+      .filter((x) => (!cf || x.vs.length) && (!f("status") || x.vs.some((v) => RL().displayStatus(v) === f("status"))) && (!f("stage") || x.vs.some((v) => RL().stage(v) === f("stage"))))
       .sort((a, b) => (b.p.updatedAt || "").localeCompare(a.p.updatedAt || ""));
     return U.head("Karty postów", "Wszystkie posty z ich wersjami kanałowymi. Kliknij wersję, żeby otworzyć kartę posta.", `<button class="btn primary" data-act="quick-post">Dodaj post</button>`)
-      + `<div class="filters">${U.filterSearch(V)}${bf ? "" : U.filterSelect(V, "brand", "Marka", U.opt.brands())}${U.filterSelect(V, "pillar", "Filar", U.opt.pillars())}${U.filterSelect(V, "status", "Status wersji", C.statuses.filter((s) => RL().approval() || !["do_akceptacji", "poprawki", "zatwierdzony"].includes(s.id)).map((s) => [s.id, RL().statusMeta(s.id).label]))}</div>`
+      + `<div class="filters">${U.filterSearch(V)}${bf ? "" : U.filterSelect(V, "brand", "Marka", U.opt.brands())}${U.filterSelect(V, "pillar", "Filar", U.opt.pillars())}${U.filterSelect(V, "stage", "Etap", [["dodania", "Do dodania"], ["uzupelnienia", "Do uzupełnienia"], ["gotowe", "Gotowe do zaplanowania"], ["zaplanowane", "Zaplanowane"], ["opublikowane", "Opublikowane"]])}${U.filterSelect(V, "status", "Status wersji", C.statuses.filter((s) => RL().approval() || !["do_akceptacji", "poprawki", "zatwierdzony"].includes(s.id)).map((s) => [s.id, RL().statusMeta(s.id).label]))}</div>`
       + (posts.length ? `<div class="postcards">${posts.map(({ p, vs }) => `<article class="card postcard">
           <div class="cardhead"><a class="ptitle" href="#/post/${p.id}">${esc(p.title)}</a><span class="muted small">${esc(U.nameOf("brands", p.brandId))}${p.pillarId ? ", " + esc(U.nameOf("pillars", p.pillarId)) : ""}</span></div>
           ${p.goal ? `<p class="small">${esc(p.goal)}</p>` : ""}
-          <div class="vrow">${vs.map((v) => `<a class="vpill" href="#/post/${p.id}?v=${v.id}">${U.mono(R().get("channels", v.channelId), "sm")}<span>${D.fmtDay(v.date)}${v.time ? " " + esc(v.time) : ""}</span>${U.badge(RL().displayStatus(v))}</a>`).join("") || `<span class="muted small">Brak wersji</span>`}</div>
+          <div class="vrow">${vs.map((v) => `<a class="vpill" href="#/post/${p.id}?v=${v.id}">${U.mono(R().get("channels", v.channelId), "sm")}<span>${D.fmtDay(v.date)}${v.time ? " " + esc(v.time) : ""}</span>${U.badge(RL().displayStatus(v))}${(() => { const t = RL().todo(v); return t.length ? `<span class="todotag" title="Do uzupełnienia przed publikacją: ${esc(t.join(", "))}">Do uzupełnienia: ${t.length}</span>` : ""; })()}</a>`).join("") || `<span class="muted small">Brak wersji</span>`}</div>
         </article>`).join("")}</div>` : U.empty("Brak postów spełniających filtry.", `<button class="btn primary" data-act="quick-post">Dodaj post</button>`));
   };
 
