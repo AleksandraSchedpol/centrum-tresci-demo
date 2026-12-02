@@ -58,6 +58,65 @@
   CT.actions["format-new"] = () => U.openForm({ title: "Nowy format", fields: FORMAT_FIELDS, values: { kind: "organiczny", platform: "instagram" }, onSave: (v) => R().add("formats", v, "fm") });
   CT.actions["format-edit"] = (el) => { const f = R().get("formats", el.dataset.id); U.openForm({ title: "Edytuj format", fields: FORMAT_FIELDS, values: f, onSave: (v) => R().update("formats", f.id, v), onDelete: () => R().remove("formats", f.id) }); };
 
+  /* ================= BANK SZABLONÓW GRAFIK ================= */
+  const GFX_FIELDS = [
+    { k: "name", label: "Nazwa szablonu", req: true, wide: true, ph: "np. Cytat klienta, LinkedIn" },
+    { k: "format", label: "Format (proporcje)", type: "select", options: C.gfxFormats, req: true },
+    { k: "status", label: "Status", type: "select", options: C.gfxStatuses, req: true },
+    { k: "tool", label: "Gdzie jest plik źródłowy", type: "select", options: C.gfxTools, blank: "Nie wiadomo" },
+    { k: "link", label: "Link do pliku źródłowego", type: "url", ph: "https://", hint: "Opcjonalnie. Tylko adres zaczynający się od http:// lub https://." },
+    { k: "channelIds", label: "Kanały", type: "multi", options: () => U.opt.channels(), hint: "Nic nie zaznaczone = wszystkie kanały." },
+    { k: "assetId", label: "Podgląd z Biblioteki materiałów", type: "select", options: () => R().list("assets", (a) => a.type === "image").map((a) => [a.id, a.name]), blank: "Brak podglądu", wide: true },
+    { k: "notes", label: "Opis układu i uwagi", type: "textarea", wide: true, rows: 3 },
+  ];
+  const gfxUsed = (t) => R().list("versions", (v) => v.templateId === t.id);
+  const gfxSave = (t) => (v) => {
+    if (v.link && !/^https?:\/\//i.test(v.link)) { U.toast("Link musi zaczynać się od http:// lub https://."); return false; }
+    if (t) R().update("gfxTemplates", t.id, v); else R().add("gfxTemplates", { ...v, demo: false }, "gt");
+    U.toast("Zapisano szablon.");
+  };
+  /* Posty z planu, którym brakuje grafiki: do nich można przypisać szablon. */
+  const gfxTargets = () => R().list("versions", (v) => RL().inFilter(v) && RL().readiness(v).level !== "none" && !RL().readiness(v).gfx)
+    .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  CT.views["brand/szablony"] = () => {
+    const V = "szablony"; const f = (k) => U.filterVal(V, k); const cf = RL().channelFilter();
+    const rows = R().list("gfxTemplates", (t) => (!cf || !(t.channelIds || []).length || t.channelIds.includes(cf)) && (!f("format") || t.format === f("format")) && (!f("status") || t.status === f("status")) && U.match(f("q"), t.name, t.notes))
+      .sort((a, b) => C.gfxStatuses.findIndex((s) => s[0] === a.status) - C.gfxStatuses.findIndex((s) => s[0] === b.status) || a.name.localeCompare(b.name, "pl"));
+    const todo = gfxTargets();
+    const todoRow = (v) => { const tp = R().get("gfxTemplates", v.templateId); const r = RL().readiness(v);
+      return `<li><button class="await await-${r.level}" data-route="post/${v.postId}?v=${v.id}"><span class="await-d"><b>${Number(v.date.slice(8))}</b><small>${esc(D.DOW_FULL[D.dow(v.date)].slice(0, 3))}</small></span><span class="await-t"><b>${esc(R().postTitle(v))}</b><small>${esc(R().chName(v.channelId))}, ${esc(v.format)}${tp ? `, szablon: ${esc(tp.name)}` : ", bez szablonu"}</small></span></button></li>`; };
+    const todoCard = `<section class="card gfxtodo"><div class="cardhead"><h2>Posty w planie bez grafiki <span class="cnt${todo.length ? " hot" : ""}">${todo.length}</span></h2></div>
+      ${todo.length ? `<ul class="todolist">${todo.slice(0, 6).map(todoRow).join("")}</ul>${todo.length > 6 ? `<p class="muted small">I jeszcze ${todo.length - 6}. Pełna lista w Harmonogramie.</p>` : ""}`
+        : `<p class="todoempty">Wszystkie posty w planie mają grafikę.</p>`}</section>`;
+    const card = (t) => { const a = R().get("assets", t.assetId); const used = gfxUsed(t).length; const col = C.gfxStatusColors[t.status] || "#999999";
+      const chs = (t.channelIds || []).length ? t.channelIds.map((id) => R().chName(id)).join(", ") : "Wszystkie kanały";
+      const okLink = t.link && /^https?:\/\//i.test(t.link);
+      return `<article class="card gfxcard" style="--s:${col}"><div class="gfxprev">${a ? U.thumb(a) : `<span class="gfxfmt">${esc(t.format)}</span>`}</div>
+        <div class="gfxbody"><div class="gfxtop"><span class="badge" style="--s:${col}"><i class="dot${t.status === "pomysl" ? " hollow" : ""}" style="--s:${col}"></i>${esc(U.label(C.gfxStatuses, t.status))}</span><span class="muted small">${esc(t.format)}</span></div>
+          <h3>${esc(t.name)}</h3><p class="small muted">${esc(chs)}</p>${t.notes ? `<p class="small">${esc(t.notes)}</p>` : ""}
+          <p class="small muted">${okLink ? `Plik: ${esc(U.label(C.gfxTools, t.tool) || "źródło")}` : `<span class="warntext">brak linku do pliku</span>`} · użyty w postach: ${used}</p>
+          <div class="btnrow">${okLink ? `<a class="btn ghost small" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Otwórz plik</a>` : ""}<button class="btn small" data-act="gfx-use" data-id="${t.id}">Użyj w poście</button><button class="btn ghost small" data-act="gfx-edit" data-id="${t.id}">Edytuj</button></div></div></article>`; };
+    return U.head("Szablony grafik", "Bank układów graficznych do powtarzania: od pomysłu po gotowy plik. Przypisz szablon do posta, któremu brakuje grafiki.", `<button class="btn primary" data-act="gfx-new">Dodaj szablon</button>`)
+      + todoCard
+      + `<div class="filters">${U.filterSearch(V)}${U.filterSelect(V, "format", "Format", C.gfxFormats)}${U.filterSelect(V, "status", "Status", C.gfxStatuses)}</div>`
+      + (rows.length ? `<div class="gfxgrid">${rows.map(card).join("")}</div>` : U.empty("Brak szablonów dla tego filtra. Zmień filtry albo dodaj pierwszy szablon.", `<button class="btn primary" data-act="gfx-new">Dodaj szablon</button>`));
+  };
+  CT.actions["gfx-new"] = () => U.openForm({ title: "Nowy szablon grafiki", fields: GFX_FIELDS, values: { format: "1:1", status: "pomysl", channelIds: [], tool: "" }, onSave: gfxSave(null), saveLabel: "Dodaj do banku" });
+  CT.actions["gfx-edit"] = (el) => { const t = R().get("gfxTemplates", el.dataset.id); if (!t) return;
+    U.openForm({ title: "Edytuj szablon grafiki", fields: GFX_FIELDS, values: t, onSave: gfxSave(t), onDelete: () => { R().deleteTemplate(t.id); U.toast("Usunięto szablon. Posty zostały bez przypisania."); } }); };
+  CT.actions["gfx-use"] = (el) => {
+    const t = R().get("gfxTemplates", el.dataset.id); if (!t) return;
+    const targets = gfxTargets();
+    if (!targets.length) { U.toast("Brak postów w planie bez grafiki. Dodaj temat w Harmonogramie."); return; }
+    U.dialog(`<form class="dform" novalidate><h2>Użyj szablonu w poście</h2><p class="muted"><b>${esc(t.name)}</b> (${esc(t.format)}). ${t.status !== "gotowy" ? `Szablon ma status „${esc(U.label(C.gfxStatuses, t.status))}”: przypisanie jest tylko notatką, grafikę trzeba jeszcze przygotować. ` : ""}Przypisanie nie zmienia statusu ani akceptacji posta.</p>
+      <div class="field wide"><label for="gfx-target">Post</label><select id="gfx-target">${targets.map((v) => `<option value="${v.id}">${esc(R().postTitle(v))} · ${esc(R().chName(v.channelId))} · ${esc(D.fmtDay(v.date))}${v.templateId ? " (ma już szablon)" : ""}</option>`).join("")}</select></div>
+      <div class="dfoot"><span class="grow"></span><button type="button" class="btn ghost" data-act="dlg-close">Anuluj</button><button type="submit" class="btn primary">Przypisz szablon</button></div></form>`);
+    const form = document.querySelector("#dlg form");
+    form.addEventListener("submit", (e) => { e.preventDefault(); const vid = form.querySelector("#gfx-target").value;
+      try { R().setTemplate(vid, t.id); } catch (err) { if (err && err.stale) { U.toast(err.message); return; } throw err; }
+      U.closeDialog(); U.toast(`Przypisano szablon „${t.name}”.`); });
+  };
+
   const EVENT_FIELDS = [
     { k: "title", label: "Nazwa", req: true, wide: true }, { k: "date", label: "Data", type: "date", req: true }, { k: "type", label: "Rodzaj", type: "select", options: C.eventTypes },
     { k: "brandIds", label: "Marki", type: "multi", options: () => U.opt.brands() }, { k: "notes", label: "Notatki", type: "textarea", wide: true, rows: 2 },
@@ -518,10 +577,21 @@
   ];
   CT.views["ustawienia/powiadomienia"] = () => {
     const b = R().settings().briefing; const vals = { ...b }; Object.entries(b.scope || {}).forEach(([k, v]) => { vals["s_" + k] = v; });
-    return U.head("Powiadomienia i briefing", "Konfiguracja porannego briefingu. Automatyczna wysyłka e-mail wymaga serwera i dostawcy poczty: zostanie podłączona w Etapie 3, ustawienia już się zapisują.")
-      + `<section class="card"><form id="briefform">${U.fieldsHtml(BRIEF_FIELDS, vals)}<div class="dfoot"><a class="btn ghost" href="#/dashboard/briefing">Zobacz briefing</a><span class="grow"></span><button class="btn primary" type="submit">Zapisz</button></div></form></section>`;
+    return U.head("Powiadomienia i briefing", "Przypomnienia o uzupełnieniu postów i konfiguracja porannego briefingu. Automatyczna wysyłka e-mail wymaga serwera i dostawcy poczty: zostanie podłączona w Etapie 3, ustawienia już się zapisują.")
+      + `<section class="card"><h2>Przypomnienia o uzupełnieniu posta</h2>
+        <p class="muted">Kiedy temat w planie nie ma jeszcze treści lub grafiki, a do publikacji zostało tyle dni albo mniej, post jest mocniej podświetlony w Harmonogramie, trafia na listę „Do zrobienia teraz” i na kafel „Czeka na realizację”. Starsze tematy zostają w planie bez ponaglania.</p>
+        <form id="remindform" class="remindrow"><label for="remindDays">Przypominaj, gdy do publikacji zostało</label><input id="remindDays" type="number" min="1" max="60" step="1" value="${esc(String(RL().remindDays()))}" aria-describedby="remindhint"><span>dni lub mniej</span><button class="btn primary" type="submit">Zapisz</button></form>
+        <p id="remindhint" class="muted small">Wartość od 1 do 60. Domyślnie 10 dni.</p></section>
+      <section class="card"><form id="briefform">${U.fieldsHtml(BRIEF_FIELDS, vals)}<div class="dfoot"><a class="btn ghost" href="#/dashboard/briefing">Zobacz briefing</a><span class="grow"></span><button class="btn primary" type="submit">Zapisz</button></div></form></section>`;
   };
-  CT.afterRender["ustawienia/powiadomienia"] = () => { const f = document.getElementById("briefform"); if (!f) return; f.addEventListener("submit", (e) => {
+  CT.afterRender["ustawienia/powiadomienia"] = () => {
+    const rf = document.getElementById("remindform");
+    if (rf) rf.addEventListener("submit", (e) => {
+      e.preventDefault(); const inp = document.getElementById("remindDays"); const n = Number(inp.value);
+      if (!Number.isInteger(n) || n < 1 || n > 60) { U.toast("Podaj całkowitą liczbę dni od 1 do 60."); inp.focus(); return; }
+      R().setSettings({ remindDays: n }); U.toast(`Zapisano: przypomnienie ${n} dni przed publikacją.`);
+    });
+    const f = document.getElementById("briefform"); if (!f) return; f.addEventListener("submit", (e) => {
     e.preventDefault(); const v = U.readFields(f, BRIEF_FIELDS); const scope = {};
     Object.keys(v).filter((k) => k.startsWith("s_")).forEach((k) => { scope[k.slice(2)] = v[k]; delete v[k]; });
     R().setSettings({ briefing: { ...v, scope } }); U.toast("Zapisano ustawienia briefingu."); }); };

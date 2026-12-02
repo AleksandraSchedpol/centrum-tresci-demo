@@ -5,7 +5,7 @@
 CT.repo = (() => {
   const D = CT.dates;
   const COLLS = ["brands", "channels", "pillars", "topics", "posts", "versions", "comments", "assets", "videos",
-    "tasks", "campaigns", "formats", "events", "competitors", "analytics", "notifications", "newsletters", "nlLists"];
+    "tasks", "campaigns", "formats", "events", "competitors", "analytics", "notifications", "newsletters", "nlLists", "gfxTemplates"];
   let db = null;
   const subs = new Set();
   const loadHooks = new Set();
@@ -114,7 +114,7 @@ CT.repo = (() => {
   function newVersion(post, x) {
     const ch = get("channels", x.channelId);
     const v = {
-      id: uid("ver"), postId: post.id, channelId: x.channelId, format: x.format || "Post",
+      id: uid("ver"), postId: post.id, channelId: x.channelId, format: x.format || "Post", templateId: x.templateId || "",
       date: x.date || D.today(), time: x.time ?? ((ch && ch.rhythm && ch.rhythm.preferredTime) || ""),
       status: "szkic", text: x.text || "", cta: x.cta || "", hashtags: x.hashtags || "", link: x.link || "",
       internalNotes: x.internalNotes || "", assetIds: x.assetIds ? x.assetIds.slice() : [],
@@ -208,6 +208,20 @@ CT.repo = (() => {
     }
     v.updatedAt = D.nowISO(); commit();
     return { ok: true, invalidated };
+  }
+  /* Szablon grafiki przypisany do wersji. Nie należy do contentKeys, więc nie unieważnia akceptacji; nie zmienia updatedAt, żeby nie wywoływać konfliktu szkiców w otwartej karcie. */
+  function setTemplate(vid, templateId) {
+    const v = get("versions", vid); if (!v) return;
+    const t = get("gfxTemplates", templateId);
+    if (!t && templateId) return;
+    if ((v.templateId || "") === (templateId || "")) return;
+    pushHist(v, ev("szablon_grafiki", t ? `Przypisano szablon grafiki: ${t.name}` : "Odpięto szablon grafiki", v.templateId || null, templateId || null));
+    v.templateId = templateId || ""; commit();
+  }
+  function deleteTemplate(id) {
+    db.gfxTemplates = db.gfxTemplates.filter((x) => x.id !== id);
+    db.versions.forEach((v) => { if (v.templateId === id) v.templateId = ""; });
+    commit();
   }
   function setStatus(vid, status, desc, type) {
     const v = get("versions", vid); if (!v) return;
@@ -360,7 +374,7 @@ CT.repo = (() => {
     db.versions = db.versions.filter((v) => !demoVers.includes(v.id));
     db.comments = db.comments.filter((c) => !demoVers.includes(c.versionId));
     db.analytics = db.analytics.filter((a) => !demoVers.includes(a.versionId));
-    ["topics", "tasks", "videos", "campaigns", "competitors"].forEach((c) => { db[c] = db[c].filter((x) => !x.demo); });
+    ["topics", "tasks", "videos", "campaigns", "competitors", "gfxTemplates"].forEach((c) => { db[c] = db[c].filter((x) => !x.demo); });
     db.notifications = [];
     commit();
   }
@@ -369,7 +383,7 @@ CT.repo = (() => {
   /* Każda operacja zapisu najpierw sprawdza, czy karta jest aktualna. Odczyty działają zawsze. */
   const writers = { add, update, remove, setSettings, createPost, savePost, deletePost, addVersion, duplicateVersion, deleteVersion,
     moveVersion, saveVersion, setStatus, sendForApproval, approve, requestChanges, markPublished, setPublishedUrl, setFeedOrder,
-    applyFeedOrderToDates, saveNewsletter, deleteNewsletter, addComment, resolveComment, addAsset, deleteAsset, upsertAnalytics,
+    applyFeedOrderToDates, setTemplate, deleteTemplate, saveNewsletter, deleteNewsletter, addComment, resolveComment, addAsset, deleteAsset, upsertAnalytics,
     markRead, markAllRead, importJSON, clearDemo, resetAll };
   const guarded = {};
   Object.entries(writers).forEach(([k, fn]) => { guarded[k] = (...a) => { assertFresh(); return fn(...a); }; });

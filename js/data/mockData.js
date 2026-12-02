@@ -5,6 +5,7 @@ CT.mockData = {
     return {
       role: "smm",
       railCollapsed: false, hideHowto: false, hideAnHelp: false,
+      remindDays: 10,
       users: { smm: "Social Media Manager", przelozony: "Przełożony" },
       statusOverrides: {},
       videoStatuses: CT.config.defaultVideoStatuses.slice(),
@@ -39,6 +40,16 @@ CT.mockData = {
     return { lists, topics, formats };
   },
 
+  /* Przykładowe pozycje Banku szablonów grafik (demo: true, bez linków i plików). Dodawane tylko do nowej bazy. */
+  gfxTemplateSeed(now) {
+    const t = (id, name, format, channelIds, status, tool, notes) => ({ id: "gt_demo" + id, demo: true, name, format, channelIds, status, tool, link: "", assetId: "", notes, createdAt: now, updatedAt: now });
+    return [
+      t(1, "Post produktowy: zdjęcie i hasło", "1:1", [], "pomysl", "canva", "Zdjęcie produktu, jedno hasło, logo w rogu."),
+      t(2, "Karuzela edukacyjna, 5 slajdów", "4:5", [], "pomysl", "canva", "Slajd 1: pytanie, slajdy 2–4: odpowiedź, slajd 5: CTA."),
+      t(3, "Stories z ankietą", "9:16", [], "pomysl", "canva", "Pytanie do obserwujących, dwa warianty odpowiedzi."),
+      t(4, "LinkedIn: jedna liczba, jedno zdanie", "1.91:1", [], "pomysl", "affinity", "Duża liczba i krótki komentarz."),
+    ];
+  },
   create() {
     const D = CT.dates;
     const T = D.today();
@@ -131,7 +142,7 @@ CT.mockData = {
       meta: { schemaVersion: CT.config.schemaVersion, createdAt: now, updatedAt: now },
       settings: this.defaultSettings(),
       brands, channels, pillars, topics, posts, versions, comments: [], assets: [], videos: [], tasks, campaigns: [],
-      formats, events, competitors: [], analytics: [], notifications: [], newsletters: [], nlLists: [],
+      formats, events, competitors: [], gfxTemplates: this.gfxTemplateSeed(now), analytics: [], notifications: [], newsletters: [], nlLists: [],
     };
   },
 };

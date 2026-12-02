@@ -55,6 +55,21 @@ CT.rules = (() => {
     return out;
   }
 
+  /* Gotowość wersji: temat jest zawsze (tytuł posta), treść = niepusty tekst, grafika = co najmniej jeden materiał.
+     level: "ready" (komplet), "soft" (czegoś brakuje, jest jeszcze czas), "active" (brakuje, a termin mieści się
+     w oknie przypomnień z Ustawień), "none" (po terminie albo zamknięty, bez podświetlenia). Nic z tego nie jest zapisywane. */
+  const remindDays = () => { const n = Number(R().settings().remindDays); return Number.isFinite(n) && n >= 1 ? Math.round(n) : 10; };
+  const daysTo = (date) => Math.round((D.toUTC(date) - D.toUTC(D.today())) / 86400000);
+  function readiness(v) {
+    const text = !!(v.text && v.text.trim()); const gfx = !!(v.assetIds && v.assetIds.length);
+    const missing = []; if (!text) missing.push("treści"); if (!gfx) missing.push("grafiki");
+    const live = !FINAL.includes(v.status) && !!v.date && v.date >= D.today();
+    const days = v.date ? daysTo(v.date) : null;
+    const level = !missing.length ? "ready" : !live ? "none" : days <= remindDays() ? "active" : "soft";
+    const label = !text && !gfx ? "Sam temat" : !text ? "Brak treści" : "Brak grafiki";
+    return { text, gfx, missing, days, level, label, gap: level === "soft" || level === "active" };
+  }
+
   function vItem(v, text) {
     const ch = R().get("channels", v.channelId);
     return { kind: "version", id: v.id, date: v.date, status: displayStatus(v), title: R().postTitle(v),
@@ -121,6 +136,47 @@ CT.rules = (() => {
     }
     return out;
   }
+  /* Dni, na które warto zaplanować temat: zgodne z rytmem kanału, w oknie od dziś na `span` dni, bez dni już zajętych.
+     Stories liczą się osobno od postów w feedzie. Nic nie jest zapisywane. */
+  function planDays(channelId, stories, span = 14) {
+    const ch = R().get("channels", channelId); if (!ch) return [];
+    const r = ch.rhythm || {}; const t = D.today(); const out = [];
+    const vs = R().list("versions", (v) => v.channelId === channelId && v.status !== "anulowany" && v.date >= t && v.date <= D.addDays(t, span - 1));
+    for (let i = 0; i < span; i++) {
+      const day = D.addDays(t, i); const dw = D.dow(day);
+      let ok;
+      if (stories) ok = (r.storiesDays || []).includes(dw);
+      else ok = r.feedDays && r.feedDays.length ? r.feedDays.includes(dw) : !(r.noFeedWeekend && (dw === 0 || dw === 6));
+      if (!ok) continue;
+      if (vs.some((v) => v.date === day && (stories ? !isFeed(v) : isFeed(v)))) continue;
+      out.push(day);
+    }
+    return out;
+  }
+  /* Podpowiedzi na Dashboard: kanały z rytmem, w których plan na najbliższe 7 dni jest niepełny, oraz okazje bez postów. */
+  function planSuggestions() {
+    const t = D.today(); const end = D.addDays(t, 6); const out = []; const cf = channelFilter();
+    for (const ch of R().list("channels", (c) => c.active !== false && (!cf || c.id === cf)).sort((a, b) => (a.order || 0) - (b.order || 0))) {
+      const r = ch.rhythm || {};
+      const vs = R().list("versions", (v) => v.channelId === ch.id && v.status !== "anulowany" && v.date >= t && v.date <= end);
+      const nFeed = vs.filter(isFeed).length;
+      const want = (r.feedDays && r.feedDays.length) || r.perWeek || 0;
+      if (want && nFeed < want && planDays(ch.id, false, 7).length) {
+        out.push({ level: "urgent", channelId: ch.id, stories: false, title: `Zaplanuj harmonogram dla ${ch.name}`,
+          sub: nFeed ? `W najbliższych 7 dniach zaplanowano ${nFeed} z ${want} postów.` : "W najbliższych 7 dniach nie ma żadnego posta." });
+      } else if ((r.storiesDays || []).length && !vs.some((v) => !isFeed(v)) && planDays(ch.id, true, 7).length) {
+        out.push({ level: "week", channelId: ch.id, stories: true, title: `Zaplanuj stories dla ${ch.name}`, sub: "W najbliższych 7 dniach nie ma żadnych stories." });
+      }
+    }
+    const first = R().list("channels", (c) => c.active !== false && (!cf || c.id === cf)).sort((a, b) => (a.order || 0) - (b.order || 0))[0];
+    if (first) {
+      for (const e of R().list("events", (x) => x.date && x.date >= t && x.date <= D.addDays(t, 14)).sort((a, b) => a.date.localeCompare(b.date))) {
+        const near = R().list("versions", (v) => v.status !== "anulowany" && v.date && Math.abs(D.toUTC(v.date) - D.toUTC(e.date)) <= 2 * 86400000).length;
+        if (!near) out.push({ level: "event", channelId: first.id, stories: false, date: e.date, title: `Okazja: ${e.title}`, sub: `${D.fmtDay(e.date)}. Nie ma jeszcze żadnego posta w pobliżu tej daty.` });
+      }
+    }
+    return out.slice(0, 3);
+  }
   function needsAttention(v) {
     if (FINAL.includes(v.status)) return false;
     if (isLate(v) || v.status === "poprawki" || displayStatus(v) === "do_opublikowania") return true;
@@ -151,6 +207,6 @@ CT.rules = (() => {
     return sum / r.reach;
   };
 
-  return { FINAL, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues,
+  return { FINAL, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues, readiness, remindDays, planDays, planSuggestions,
     weekAlerts, rhythmGaps, needsAttention, fileChecks, engagement };
 })();

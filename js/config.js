@@ -8,6 +8,8 @@ CT.config = {
   routerMode: (window.CT_BOOT || {}).routerMode || "hash",
   preview: !!(window.CT_BOOT || {}).preview,
   storageKey: (window.CT_BOOT || {}).storageKey || "ctsm.db.v1",
+  /* Wersja publiczna (demo) ukrywa Analitykę i Raporty oraz kartę „Najlepszy post”. Lokalnie flaga jest wyłączona. */
+  hideAnalytics: !!(window.CT_BOOT || {}).hideAnalytics,
   schemaVersion: 1,
   timeZone: "Europe/Warsaw",
 
@@ -22,7 +24,7 @@ CT.config = {
       ["plan", "Plan wysyłek"], ["tematy", "Bank tematów"], ["grafiki", "Grafiki"], ["statystyki", "Statystyki"], ["listy", "Listy"] ] },
     { id: "brand", label: "Brand Center", tabs: [
       ["marki", "Księga marek"], ["filary", "Filary komunikacji"], ["formaty", "Biblioteka formatów"],
-      ["okazje", "Kalendarz okazji"], ["konkurencja", "Konkurencja"] ] },
+      ["szablony", "Szablony grafik"], ["okazje", "Kalendarz okazji"], ["konkurencja", "Konkurencja"] ] },
     { id: "workspace", label: "Workspace", tabs: [
       ["akceptacje", "Akceptacje"], ["zadania", "Zadania"], ["komentarze", "Komentarze"],
       ["historia", "Historia działań"], ["powiadomienia", "Powiadomienia"] ] },
@@ -72,6 +74,10 @@ CT.config = {
   commentTargets: [["tresc", "Treść"], ["grafika", "Grafika"], ["wideo", "Wideo"], ["inne", "Inne"]],
   eventTypes: [["swieto", "Święto"], ["dzien", "Dzień tematyczny"], ["branza", "Wydarzenie branżowe"], ["firma", "Termin firmowy"], ["okazja", "Okazja marketingowa"]],
   formatKinds: [["organiczny", "Organiczny"], ["reklamowy", "Reklamowy"], ["newsletter", "Newsletter"]],
+  gfxStatuses: [["gotowy", "Gotowy"], ["w_opracowaniu", "W opracowaniu"], ["pomysl", "Pomysł"]],
+  gfxStatusColors: { gotowy: "#4C8B5E", w_opracowaniu: "#C4861C", pomysl: "#8A6FB0" },
+  gfxFormats: [["1:1", "1:1 (kwadrat)"], ["4:5", "4:5 (pion)"], ["9:16", "9:16 (stories, Reels)"], ["1.91:1", "1.91:1 (poziom)"], ["16:9", "16:9 (wideo)"], ["A4", "A4 (PDF)"]],
+  gfxTools: [["canva", "Canva"], ["affinity", "Affinity"], ["inne", "Inne"]],
   orientations: [["pionowa", "Pionowa"], ["pozioma", "Pozioma"], ["kwadrat", "Kwadrat"]],
   roles: { smm: "Social Media Manager", przelozony: "Przełożony" },
 
@@ -79,3 +85,5 @@ CT.config = {
   contentKeys: ["text", "cta", "hashtags", "link", "format", "assetIds"],
   bigFileBytes: 50 * 1024 * 1024,
 };
+
+if (CT.config.hideAnalytics) CT.config.nav.forEach((g) => { if (g.id === "performance") g.tabs = g.tabs.filter((t) => !["analityka", "raporty"].includes(t[0])); });

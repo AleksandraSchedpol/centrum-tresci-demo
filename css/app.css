@@ -4,7 +4,7 @@
   --paper: #F5EEE8; --card: #FFFBF8; --card-2: #FAF3EE; --line: #E7D9D2; --line-2: #EFE4DE;
   --plum: #3B1531; --plum-2: #55223F; --wine: #7A2040; --rose: #EFDCD9; --mauve: #8C7A99;
   --ink: #2B1723; --muted: #6B5663; --on-plum: #F6E9EF; --on-wine: #FFF6F8;
-  --ok: #4C8B5E; --warn: #C4861C; --bad: #B23A48; --warn-bg: #FBEBD5; --warn-ink: #7E520D;
+  --ok: #4C8B5E; --warn: #C4861C; --bad: #B23A48; --warn-bg: #FBEBD5; --warn-ink: #7E520D; --urgent: #C4601E; --urgent-bg: #FCE4D2; --urgent-ink: #8A3A10;
   --serif: "Playfair Display", "Iowan Old Style", Georgia, serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --r-lg: 20px; --r-md: 14px; --r-sm: 9px;
@@ -18,7 +18,7 @@
     --paper: #1B1117; --card: #251921; --card-2: #2C1E27; --line: #3E2C37; --line-2: #34252F;
     --plum: #120A10; --plum-2: #2A1623; --wine: #E08AAB; --rose: #43283A; --mauve: #B7A3C6;
     --ink: #F4E8EE; --muted: #B39FAA; --on-plum: #F4E8EE; --on-wine: #2A1220;
-    --ok: #7CC08E; --warn: #E3A94A; --bad: #EE7584; --warn-bg: #3A2A14; --warn-ink: #F0C886;
+    --ok: #7CC08E; --warn: #E3A94A; --bad: #EE7584; --warn-bg: #3A2A14; --warn-ink: #F0C886; --urgent: #F0955A; --urgent-bg: #4A2B18; --urgent-ink: #F6C3A0;
     --shadow: none; color-scheme: dark;
     --t-pink: #4A2C36; --t-sage: #313C2D; --t-sand: #433827; --t-lilac: #392E42; --t-blob: rgba(255, 255, 255, .06); --t-chip: rgba(0, 0, 0, .28);
   }
@@ -27,7 +27,7 @@
     --paper: #1B1117; --card: #251921; --card-2: #2C1E27; --line: #3E2C37; --line-2: #34252F;
     --plum: #120A10; --plum-2: #2A1623; --wine: #E08AAB; --rose: #43283A; --mauve: #B7A3C6;
     --ink: #F4E8EE; --muted: #B39FAA; --on-plum: #F4E8EE; --on-wine: #2A1220;
-    --ok: #7CC08E; --warn: #E3A94A; --bad: #EE7584; --warn-bg: #3A2A14; --warn-ink: #F0C886;
+    --ok: #7CC08E; --warn: #E3A94A; --bad: #EE7584; --warn-bg: #3A2A14; --warn-ink: #F0C886; --urgent: #F0955A; --urgent-bg: #4A2B18; --urgent-ink: #F6C3A0;
     --shadow: none; color-scheme: dark;
     --t-pink: #4A2C36; --t-sage: #313C2D; --t-sand: #433827; --t-lilac: #392E42; --t-blob: rgba(255, 255, 255, .06); --t-chip: rgba(0, 0, 0, .28);
 }
@@ -800,6 +800,37 @@ body { font-size: 16px; }
 .upc b { font-weight: 500; font-size: 14.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .upc-m { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dash2 ~ .card { margin-top: 14px; }
+
+/* Gotowość posta: temat, treść, grafika. Podświetlenie „soft” (kropkowane) i „active” (termin w oknie przypomnień). */
+.rd { display: flex; flex-wrap: wrap; gap: 6px; }
+.rdk { display: inline-flex; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.rdk.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.rdk.no { background: var(--warn-bg); color: var(--warn-ink); box-shadow: inset 0 0 0 1.5px var(--warn); }
+.upc.gap { background: var(--warn-bg); border-color: var(--warn); border-style: dashed; border-top-style: solid; }
+.wkd.fill { background: var(--warn-bg); border-style: dashed; border-color: var(--warn); }
+.gapnote { font-size: 12px; font-weight: 600; color: var(--warn-ink); }
+.gapflag { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-top: 3px; white-space: nowrap; background: var(--warn-bg); color: var(--warn-ink); box-shadow: inset 0 0 0 1.5px var(--warn); }
+.gapflag.active { background: var(--urgent-bg); color: var(--urgent-ink); box-shadow: inset 0 0 0 1.5px var(--urgent); }
+.vchip.gap-soft { background: var(--warn-bg); border-style: dashed; border-color: var(--warn); border-left-style: solid; }
+.vchip.gap-active { background: var(--urgent-bg); border-color: var(--urgent); border-left-style: solid; }
+.tbl tr.gaprow-soft td { background: var(--warn-bg); }
+.tbl tr.gaprow-active td { background: var(--urgent-bg); }
+.awaitcard { background: var(--warn-bg); border-color: var(--warn); }
+.awaitcard .todoempty, .awaitcard .muted { color: var(--warn-ink); }
+.await { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+.await:hover { border-color: var(--wine); }
+.await:focus-visible { outline: 2px solid var(--wine); }
+.await-active { border: 2px solid var(--urgent); }
+.await-d { flex: 0 0 44px; text-align: center; line-height: 1.1; }
+.await-d b { display: block; font-family: var(--serif); font-weight: 500; font-size: 22px; }
+.await-active .await-d b { color: var(--urgent-ink); }
+.await-d small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.await-t { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.await-t b { font-weight: 500; font-size: 14.5px; line-height: 1.3; }
+.await-t small { color: var(--muted); font-size: 13px; }
+.awaitnote { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--warn); }
+.remindrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.remindrow input { width: 88px; min-height: 44px; }
 .dextra summary { cursor: pointer; list-style: none; }
 .dextra summary h2 { display: inline; }
 .dextra[open] summary { display: block; margin-bottom: 10px; }
@@ -815,3 +846,40 @@ body { font-size: 16px; }
 }
 @media (max-width: 700px) { .todo { flex-direction: column; align-items: flex-start; gap: 6px; } .todo-t { width: 100%; } }
 @media (max-width: 700px) { .ptile .tv { font-size: 32px; overflow-wrap: anywhere; } }
+
+/* Od czego zacząć dzień + okno „Zaplanuj tematy” */
+.startcard { margin-bottom: 16px; }
+.startlist { display: grid; gap: 8px; }
+.startrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; background: var(--card-2); }
+.startrow.start-urgent { border-left-color: var(--urgent); background: var(--urgent-bg); }
+.startrow.start-week { border-left-color: var(--warn); }
+.startk { flex: none; min-width: 96px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.start-urgent .startk { color: var(--urgent-ink); }
+.startt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.startt small { color: var(--muted); font-size: 13.5px; }
+.start-urgent .startt small { color: var(--urgent-ink); }
+.startrow .btn { flex: none; }
+.ptform .pt-rows { display: grid; gap: 8px; margin: 14px 0; max-height: 46vh; overflow: auto; }
+.pt-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 110px; gap: 8px; align-items: center; }
+.pt-chk { display: flex; align-items: center; gap: 8px; }
+.pt-row input[type=text], .pt-row input[type=time], .ptform select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; min-width: 0; }
+@media (max-width: 640px) {
+  .startrow { flex-wrap: wrap; }
+  .startk { min-width: 0; width: 100%; }
+  .pt-row { grid-template-columns: 1fr 100px; }
+  .pt-chk { grid-column: 1 / -1; }
+}
+
+/* Bank szablonów grafik */
+.gfxtodo { margin-bottom: 16px; }
+.gfxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.gfxcard { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-top: 4px solid var(--s, var(--line)); }
+.gfxprev { height: 130px; background: var(--card-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.gfxprev img, .gfxprev video { width: 100%; height: 100%; object-fit: cover; }
+.gfxfmt { font-size: 28px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.gfxbody { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.gfxbody h3 { margin: 0; font-size: 17px; }
+.gfxbody p { margin: 0; }
+.gfxtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gfxbody .btnrow { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+.gfxnote { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); font-size: 14px; }

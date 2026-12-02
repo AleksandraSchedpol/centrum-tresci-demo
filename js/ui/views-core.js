@@ -10,6 +10,9 @@
   const TODO_PRIO = { late: 0, fixes: 1, ready: 2, approval: 3, issues: 4, task: 5, gap: 6 };
   const TODO_LABEL = { late: "Po terminie", fixes: "Poprawki", ready: "Do publikacji", approval: "Akceptacja", issues: "Uzupełnij", task: "Zadanie", gap: "Luka w rytmie" };
   const FEED_DOW = (d) => D.DOWS[(D.dow(d) + 6) % 7];
+  /* Znaczniki gotowości posta: temat, treść, grafika. Stan liczy CT.rules.readiness (nic nie jest zapisywane). */
+  const rdChips = (v) => { const r = RL().readiness(v); const k = (ok, l) => `<span class="rdk ${ok ? "ok" : "no"}">${ok ? "✓" : "○"} ${l}</span>`; return `<span class="rd">${k(true, "Temat")}${k(r.text, "Treść")}${k(r.gfx, "Grafika")}</span>`; };
+  const daysLabel = (n) => (n === 0 ? "dziś" : n === 1 ? "jutro" : `za ${n} dni`);
 
   /* Lista rzeczy wymagających działania: jedna pozycja na wersję posta (najpilniejsza przyczyna), potem zadania i luki w rytmie. */
   function dashTodo(t, ws, we) {
@@ -22,7 +25,9 @@
       else if (v.status === "poprawki" && v.date <= we) { kind = "fixes"; reason = `Nanieś poprawki przełożonego. ${where(v)}`; }
       else if (done && v.date <= we) { kind = "ready"; reason = ds === "do_opublikowania" ? `Opublikuj i potwierdź. ${where(v)}` : `Gotowy do publikacji. ${where(v)}`; }
       else if (v.status === "do_akceptacji") { kind = "approval"; reason = role === "przelozony" ? `Zatwierdź albo zgłoś poprawki. ${where(v)}` : `Czeka na akceptację. ${where(v)}`; }
-      else if (v.date >= t && v.date <= we && RL().issues(v).length) { kind = "issues"; const miss = RL().issues(v).join(", "); reason = `${miss.charAt(0).toUpperCase()}${miss.slice(1)}. ${where(v)}`; }
+      else if (v.date >= t && RL().issues(v).length && (v.date <= we || RL().readiness(v).level === "active")) {
+        kind = "issues"; const miss = RL().issues(v).join(", "); reason = `${miss.charAt(0).toUpperCase()}${miss.slice(1)}. ${where(v)}, ${daysLabel(RL().readiness(v).days)}`;
+      }
       if (kind) items.push({ kind, title: R().postTitle(v), reason, route: `post/${v.postId}?v=${v.id}`, date: v.date });
     });
     R().list("tasks", (k) => k.due && k.due <= t && !["zakonczone", "anulowane"].includes(k.status) && RL().brandMatch(k.brandId))
@@ -87,7 +92,7 @@
       .map((v) => ({ v, r: R().list("analytics", (a) => a.versionId === v.id)[0] })).filter((x) => x.r && Number(x.r.reach) > 0).map((x) => ({ ...x, er: RL().engagement(x.r) })).sort((a, b) => b.er - a.er);
     const avgReach = recs.length ? recs.reduce((s, x) => s + Number(x.r.reach), 0) / recs.length : 0;
     const best = recs[0];
-    const bestCard = `<section class="card"><div class="cardhead"><h2>Najlepszy post (30 dni)</h2></div>${best ? (() => { const a = R().get("assets", (best.v.assetIds || [])[0]);
+    const bestCard = CT.config.hideAnalytics ? "" : `<section class="card"><div class="cardhead"><h2>Najlepszy post (30 dni)</h2></div>${best ? (() => { const a = R().get("assets", (best.v.assetIds || [])[0]);
       return `<button class="bestpost" data-route="post/${best.v.postId}?v=${best.v.id}"><span class="bp-th">${a ? U.thumb(a) : esc((R().postTitle(best.v) || "?").charAt(0).toUpperCase())}</span><span class="bp-tx"><b>${esc(R().postTitle(best.v))}</b><small>${esc(R().chName(best.v.channelId))}, ${D.fmtDay(best.v.date)}</small><span class="bp-n"><i>${U.pct(best.er)}</i> zaangażowania, zasięg ${U.num(best.r.reach)}</span>${Number(best.r.reach) < avgReach * 0.5 ? `<small class="warntext">Mały zasięg: wynik może być przypadkowy.</small>` : ""}</span></button>
         <p class="small"><a href="#/performance/analityka">Zobacz Analitykę i objaśnienia →</a></p>`; })()
       : `<p class="muted small">Wpisz wyniki opublikowanych postów w Analityce, a tu pojawi się najlepszy z nich.</p><p class="small"><a href="#/performance/analityka">Przejdź do Analityki →</a></p>`}</section>`;
@@ -100,18 +105,37 @@
     const dayCell = (d) => {
       const vs = R().list("versions", (v) => inF(v) && v.date === d && v.status !== "anulowany").sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
       const gap = d >= t && chs.some((ch) => ((ch.rhythm || {}).feedDays || []).includes(D.dow(d)) && !vs.some((v) => v.channelId === ch.id && RL().isFeed(v)));
+      const fill = vs.filter((v) => RL().readiness(v).gap).length;
       const mini = vs.slice(0, 3).map((v) => { const ch = R().get("channels", v.channelId) || {}; const a = R().get("assets", (v.assetIds || [])[0]);
         return `<span class="wkp" style="--c:${ch.color || "var(--wine)"}" title="${esc(R().postTitle(v))}: ${esc(R().chName(v.channelId))}, ${esc(RL().statusMeta(RL().displayStatus(v)).label)}"><span class="wkp-th">${a ? U.thumb(a) : esc((R().postTitle(v) || "?").charAt(0).toUpperCase())}</span>${U.dot(RL().displayStatus(v))}</span>`; }).join("");
-      return `<button class="wkd${d === t ? " today" : ""}${d < t ? " past" : ""}" data-act="dash-week" data-day="${d}" aria-label="${esc(FEED_DOW(d))} ${D.fmtDay(d)}: ${vs.length} ${U.plural(vs.length, "post", "posty", "postów")}"><span class="wkd-h"><small>${FEED_DOW(d)}</small><b>${Number(d.slice(8))}</b></span><span class="wkd-b">${mini}${vs.length > 3 ? `<span class="wkd-more">+${vs.length - 3}</span>` : ""}${!vs.length ? `<span class="wkd-empty">${gap ? "brak posta" : "–"}</span>` : ""}</span>${gap && vs.length ? `<span class="warnflag" title="Luka w rytmie kanału">!</span>` : ""}</button>`;
+      return `<button class="wkd${d === t ? " today" : ""}${d < t ? " past" : ""}${fill ? " fill" : ""}" data-act="dash-week" data-day="${d}" aria-label="${esc(FEED_DOW(d))} ${D.fmtDay(d)}: ${vs.length} ${U.plural(vs.length, "post", "posty", "postów")}${fill ? `, do uzupełnienia: ${fill}` : ""}"><span class="wkd-h"><small>${FEED_DOW(d)}</small><b>${Number(d.slice(8))}</b></span><span class="wkd-b">${mini}${vs.length > 3 ? `<span class="wkd-more">+${vs.length - 3}</span>` : ""}${!vs.length ? `<span class="wkd-empty">${gap ? "brak posta" : "–"}</span>` : ""}</span>${fill ? `<span class="gapnote">Do uzupełnienia: ${fill}</span>` : ""}${gap && vs.length ? `<span class="warnflag" title="Luka w rytmie kanału">!</span>` : ""}</button>`;
     };
     const weekCard = `<section class="card"><div class="cardhead"><h2>Ten tydzień</h2><span class="muted small">${D.fmtDay(ws)} – ${D.fmtFull(we)}. Kliknij dzień, żeby otworzyć Harmonogram.</span></div><div class="wkstrip">${days.map(dayCell).join("")}</div></section>`;
 
     /* Najbliższe publikacje: karty z miniaturą. */
     const next = live.filter((v) => v.date >= t && v.date <= D.addDays(t, 7)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).slice(0, 4);
     const nextCards = next.length ? `<div class="upcs">${next.map((v) => { const ch = R().get("channels", v.channelId) || {}; const a = R().get("assets", (v.assetIds || [])[0]); const ds = RL().displayStatus(v);
-      return `<button class="upc" style="--c:${ch.color || "var(--wine)"}" data-route="post/${v.postId}?v=${v.id}"><span class="upc-th">${a ? U.thumb(a) : esc((R().postTitle(v) || "?").charAt(0).toUpperCase())}</span><span class="upc-d">${FEED_DOW(v.date)}, ${D.fmtDay(v.date)}${v.time ? " · " + esc(v.time) : ""}</span><b>${esc(R().postTitle(v))}</b><span class="upc-m">${U.mono(ch, "sm")}${U.badge(ds)}</span></button>`; }).join("")}</div>`
+      return `<button class="upc${RL().readiness(v).gap ? " gap" : ""}" style="--c:${ch.color || "var(--wine)"}" data-route="post/${v.postId}?v=${v.id}"><span class="upc-th">${a ? U.thumb(a) : esc((R().postTitle(v) || "?").charAt(0).toUpperCase())}</span><span class="upc-d">${FEED_DOW(v.date)}, ${D.fmtDay(v.date)}${v.time ? " · " + esc(v.time) : ""}</span><b>${esc(R().postTitle(v))}</b><span class="upc-m">${U.mono(ch, "sm")}${U.badge(ds)}</span>${rdChips(v)}</button>`; }).join("")}</div>`
       : `<p class="muted small">Brak publikacji w najbliższych 7 dniach.</p>`;
     const nextCard = `<section class="card"><div class="cardhead"><h2>Najbliższe publikacje</h2><a class="small" href="#/studio/harmonogram">Cały Harmonogram →</a></div>${nextCards}</section>`;
+
+    /* Czeka na realizację: temat jest w planie, brakuje treści lub grafiki. Podświetlenie rośnie, gdy termin wchodzi w okno przypomnień. */
+    const awaiting = R().list("versions", (v) => inF(v) && RL().readiness(v).gap).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    const nHot = awaiting.filter((v) => RL().readiness(v).level === "active").length;
+    const awaitRow = (v) => { const r = RL().readiness(v); const ch = R().get("channels", v.channelId) || {};
+      return `<li><button class="await await-${r.level}" data-route="post/${v.postId}?v=${v.id}"><span class="await-d"><b>${Number(v.date.slice(8))}</b><small>${FEED_DOW(v.date)}</small></span><span class="await-t"><b>${esc(R().postTitle(v))}</b><small>${esc(ch.name || "")}, ${esc(daysLabel(r.days))}</small>${rdChips(v)}</span></button></li>`; };
+    const awaitCard = `<section class="card awaitcard"><div class="cardhead"><h2>Czeka na realizację <span class="cnt${nHot ? " hot" : ""}">${awaiting.length}</span></h2></div>
+      <p class="muted small">Temat jest w planie, ale brakuje treści lub grafiki. Od najbliższych terminów.</p>
+      ${awaiting.length ? `<ul class="todolist">${awaiting.slice(0, 5).map(awaitRow).join("")}</ul>${awaiting.length > 5 ? `<details class="todomore"><summary>Pokaż wszystkie (${awaiting.length})</summary><ul class="todolist">${awaiting.slice(5).map(awaitRow).join("")}</ul></details>` : ""}`
+        : `<p class="todoempty">Wszystkie zaplanowane posty mają treść i grafikę.</p>`}
+      <p class="small muted awaitnote">Przypomnienie o uzupełnieniu: ${RL().remindDays()} dni przed publikacją. <a href="#/ustawienia/powiadomienia">Zmień w Ustawieniach</a></p></section>`;
+
+    /* Od czego zacząć dzień: podpowiedzi planowania liczone z rytmu kanałów i okazji (maks. 3, brak = sekcja ukryta). */
+    const sugg = RL().planSuggestions();
+    const KIND = { urgent: "Pilne", week: "W tym tygodniu", event: "Okazja" };
+    const startCard = sugg.length ? `<section class="card startcard"><div class="cardhead"><h2>Od czego zacząć dzień</h2><span class="muted small">Plan najpierw: dodaj tematy, treść i grafikę dołożysz później.</span></div>
+      <div class="startlist">${sugg.map((s) => { const ch = R().get("channels", s.channelId) || {};
+        return `<div class="startrow start-${s.level}"><span class="startk">${KIND[s.level]}</span><span class="startt"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span><button class="btn ${s.level === "urgent" ? "primary" : "ghost"} small" data-act="plan-topics" data-ch="${esc(ch.id || "")}" data-stories="${s.stories ? 1 : 0}" data-date="${esc(s.date || "")}">Zaplanuj w Harmonogramie</button></div>`; }).join("")}</div></section>` : "";
 
     /* Szczegóły niżej, zwinięte. */
     const recent = R().list("versions", inF).flatMap((v) => (v.history || []).map((e) => ({ e, v }))).sort((a, b) => b.e.at.localeCompare(a.e.at)).slice(0, 8);
@@ -130,9 +154,10 @@
         <div class="quick">${quick}</div>
       </section>
       ${howto()}
+      ${startCard}
       ${dashTiles()}
       <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${bestCard}${mixCard}</div></div>
-      ${weekCard}${nextCard}${extras}`;
+      ${weekCard}<div class="dash2"><div>${nextCard}</div><div class="dash2-side">${awaitCard}</div></div>${extras}`;
   };
   CT.actions["dash-week"] = (el) => { const s = U.state; s.calMode = "week"; s.calWeek = D.weekStart(el.dataset.day); s.calStatus = ""; CT.go("studio/harmonogram"); };
 
@@ -203,11 +228,11 @@
     const p = R().get("posts", v.postId) || {}; const ch = R().get("channels", v.channelId) || {};
     const ds = RL().displayStatus(v); const w = RL().warnings(v);
     const a = R().get("assets", (v.assetIds || [])[0]);
-    const locked = v.status === "opublikowany";
-    return `<div class="vchip${ds === "anulowany" ? " cancelled" : ""}" role="button" tabindex="0" draggable="${!locked}" data-drag="version:${v.id}" data-route="post/${v.postId}?v=${v.id}" style="--c:${ch.color || "#7A2040"}" title="${esc(p.title)}">
+    const locked = v.status === "opublikowany"; const rd = RL().readiness(v);
+    return `<div class="vchip${ds === "anulowany" ? " cancelled" : ""}${rd.gap ? " gap-" + rd.level : ""}" role="button" tabindex="0" draggable="${!locked}" data-drag="version:${v.id}" data-route="post/${v.postId}?v=${v.id}" style="--c:${ch.color || "#7A2040"}" title="${esc(p.title)}">
       <span class="th">${a ? U.thumb(a) : esc((p.title || "?").charAt(0).toUpperCase())}</span>
       <span class="tx"><span class="t">${esc(p.title || "Bez tytułu")}</span>
-      <span class="m">${U.dot(ds)}<span>${esc(ch.mono || "")} ${esc(U.platShort(ch))}</span>${v.time ? `<span>${esc(v.time)}</span>` : ""}<span>${esc(v.format)}</span>${w.length ? `<b class="warnflag" title="${esc(w.join(" "))}">!</b>` : ""}</span></span>
+      <span class="m">${U.dot(ds)}<span>${esc(ch.mono || "")} ${esc(U.platShort(ch))}</span>${v.time ? `<span>${esc(v.time)}</span>` : ""}<span>${esc(v.format)}</span>${w.length ? `<b class="warnflag" title="${esc(w.join(" "))}">!</b>` : ""}</span>${rd.gap ? `<span class="gapflag ${rd.level}" title="Brakuje: ${esc(rd.missing.join(" i "))}">${esc(rd.label)}</span>` : ""}</span>
     </div>`;
   }
   CT.ui.vChip = vChip;
@@ -274,7 +299,7 @@
       const anyMonth = ["ready", "late"].includes(st.calStatus);
       const rows = vs.filter((v) => anyMonth || v.date.startsWith(st.calMonth)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
       body = rows.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Data</th><th>Godz.</th><th>Temat</th><th>Kanał</th><th>Format</th><th>Status</th><th>Uwagi</th></tr></thead><tbody>
-        ${rows.map((v) => `<tr data-route="post/${v.postId}?v=${v.id}" class="click${v.status === "anulowany" ? " cancelled" : ""}"><td>${D.fmtDay(v.date)}</td><td>${esc(v.time || "")}</td><td><b>${esc(R().postTitle(v))}</b></td><td>${U.chTag(R().get("channels", v.channelId))}</td><td>${esc(v.format)}</td><td>${U.badge(RL().displayStatus(v))}</td><td class="small">${esc(RL().warnings(v).concat(RL().issues(v)).join(" "))}</td></tr>`).join("")}
+        ${rows.map((v) => `<tr data-route="post/${v.postId}?v=${v.id}" class="click${v.status === "anulowany" ? " cancelled" : ""}${RL().readiness(v).gap ? " gaprow-" + RL().readiness(v).level : ""}"><td>${D.fmtDay(v.date)}</td><td>${esc(v.time || "")}</td><td><b>${esc(R().postTitle(v))}</b></td><td>${U.chTag(R().get("channels", v.channelId))}</td><td>${esc(v.format)}</td><td>${U.badge(RL().displayStatus(v))}</td><td class="small">${esc(RL().warnings(v).concat(RL().issues(v)).join(" "))}</td></tr>`).join("")}
         </tbody></table></div>` : U.empty("Brak postów w tym miesiącu.", `<button class="btn primary" data-act="quick-post">Dodaj post</button>`);
     } else {
       let start, end;
@@ -297,7 +322,7 @@
         <div class="legend">${["szkic", "w_przygotowaniu", "do_akceptacji", "poprawki", "zatwierdzony", "zaplanowany", "do_opublikowania", "opublikowany", "opozniony"].map((s) => `<span>${U.dot(s)}${esc(RL().statusMeta(s).label)}</span>`).join("")}<span><b class="warnflag">!</b>Niezgodne z rytmem kanału</span></div>`;
     }
     const helpBtn = R().settings().hideHowto ? `<button class="btn ghost" data-act="howto-show">Jak to działa</button>` : "";
-    return U.head("Harmonogram", "Przeciągnij post na inny dzień, żeby zmienić termin. Każda zmiana trafia do historii z poprzednią i nową datą.", `${helpBtn}<button class="btn primary" data-act="quick-post">Dodaj post</button>`)
+    return U.head("Harmonogram", "Przeciągnij post na inny dzień, żeby zmienić termin. Każda zmiana trafia do historii z poprzednią i nową datą.", `${helpBtn}<button class="btn ghost" data-act="plan-topics">Zaplanuj tematy</button><button class="btn primary" data-act="quick-post">Dodaj post</button>`)
       + howto() + planTiles() + (pipe ? "" : monthSummary(st.calMode === "week" ? st.calWeek.slice(0, 7) : st.calMonth)) + toolbar + (pipe ? body : `<div class="cal-layout"><div>${body}</div>${topicsPanel()}</div>`);
   };
 

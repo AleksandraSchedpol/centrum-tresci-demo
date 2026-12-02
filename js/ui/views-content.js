@@ -28,6 +28,64 @@
     onSave: (vals) => { if (!vals.targets.length) vals.targets = ["social"]; if (t) R().update("topics", t.id, vals); else R().add("topics", { ...vals, postIds: [], nlIds: [] }, "tp"); U.toast("Zapisano temat."); },
     onDelete: t ? () => R().remove("topics", t.id) : null,
   });
+  /* Plan tematów: kilka postów naraz, same tematy (bez treści i grafiki). Uzupełnienie przypominają podświetlenia i kafel „Czeka na realizację”. */
+  CT.forms.planTopics = (preset = {}) => {
+    const channels = R().list("channels", (c) => c.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!channels.length) { U.toast("Najpierw dodaj aktywny kanał w Ustawieniach."); return; }
+    const cf = RL().channelFilter();
+    const chId = (preset.channelId && channels.some((c) => c.id === preset.channelId) ? preset.channelId : cf && channels.some((c) => c.id === cf) ? cf : channels[0].id);
+    const feedFormats = C.postFormats.filter((f) => f !== "Stories");
+    const topics = R().list("topics", (t) => (t.targets || ["social"]).includes("social") && t.status !== "wykorzystany");
+    const opts = (arr, sel) => arr.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
+    const dowShort = (d) => D.DOW_FULL[D.dow(d)];
+    U.dialog(`<form class="dform ptform" novalidate>
+      <h2>Zaplanuj tematy</h2>
+      <p class="muted">Wpisz same tematy: treść i grafikę dodasz później. Aplikacja przypomni o uzupełnieniu, gdy termin się zbliży (Ustawienia › Powiadomienia i briefing).</p>
+      <div class="fgrid"><div class="field"><label>Kanał</label><select data-pt="channel">${opts(channels.map((c) => [c.id, c.name]), chId)}</select></div>
+        <div class="field"><label>Format</label><select data-pt="format">${opts([...feedFormats, "Stories"].map((f) => [f, f]), preset.stories ? "Stories" : "Post")}</select></div></div>
+      <datalist id="pt-topics">${topics.map((t) => `<option value="${esc(t.title)}"></option>`).join("")}</datalist>
+      <div class="pt-rows" data-pt="rows"></div>
+      <div class="dfoot"><span class="muted small" data-pt="count"></span><span class="grow"></span><button type="button" class="btn ghost" data-act="dlg-close">Anuluj</button><button type="submit" class="btn primary">Dodaj do harmonogramu</button></div>
+    </form>`, { wide: true });
+    const form = document.querySelector("#dlg form.ptform");
+    const q = (k) => form.querySelector(`[data-pt="${k}"]`);
+    const draw = () => {
+      const ch = R().get("channels", q("channel").value); const stories = q("format").value === "Stories";
+      const days = preset.date ? [preset.date] : RL().planDays(ch.id, stories);
+      const time = (ch.rhythm || {}).preferredTime || "";
+      q("rows").innerHTML = days.length ? days.map((d) => `<div class="pt-row"><label class="pt-chk"><input type="checkbox" data-pt="chk"${stories && d <= D.addDays(D.today(), 6) ? " checked" : ""}><b>${esc(dowShort(d))}, ${esc(D.fmtDay(d))}</b></label>
+          <input type="text" data-pt="topic" list="pt-topics" placeholder="${stories ? "Temat (opcjonalnie)" : "Temat posta"}" aria-label="Temat na ${esc(D.fmtDay(d))}" maxlength="140">
+          <input type="time" data-pt="time" value="${esc(time)}" aria-label="Godzina"><input type="hidden" data-pt="day" value="${d}"></div>`).join("")
+        : `<p class="muted">Na najbliższe 14 dni nie ma wolnych dni zgodnych z rytmem tego kanału. Zmień kanał albo format, albo dodaj post z poziomu kalendarza.</p>`;
+      count();
+    };
+    const count = () => { const n = form.querySelectorAll('[data-pt="chk"]:checked').length; q("count").textContent = n ? `Wybrano: ${n}` : "Zaznacz dni albo wpisz temat"; };
+    form.addEventListener("change", (e) => { if (e.target.matches('[data-pt="channel"],[data-pt="format"]')) draw(); else count(); });
+    form.addEventListener("input", (e) => { if (e.target.matches('[data-pt="topic"]')) { const c = e.target.closest(".pt-row").querySelector('[data-pt="chk"]'); if (e.target.value.trim() && !c.checked) c.checked = true; else if (!e.target.value.trim() && q("format").value !== "Stories") c.checked = false; count(); } });
+    draw();
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ch = R().get("channels", q("channel").value); const format = q("format").value; const stories = format === "Stories";
+      const rows = Array.from(form.querySelectorAll(".pt-row")).filter((r) => r.querySelector('[data-pt="chk"]').checked).map((r) => ({ day: r.querySelector('[data-pt="day"]').value, topic: r.querySelector('[data-pt="topic"]').value.trim(), time: r.querySelector('[data-pt="time"]').value, el: r }));
+      if (!rows.length) { U.toast("Zaznacz co najmniej jeden dzień."); return; }
+      const bad = rows.find((r) => !stories && !r.topic);
+      if (bad) { U.toast(`Wpisz temat na ${D.fmtDay(bad.day)} albo odznacz ten dzień.`); bad.el.querySelector('[data-pt="topic"]').focus(); return; }
+      try {
+        rows.forEach((r) => {
+          const tp = topics.find((t) => t.title.toLowerCase() === r.topic.toLowerCase());
+          const title = r.topic || `Stories, ${D.fmtDay(r.day)}`;
+          R().createPost({ title, brandId: (tp && tp.brandId) || ch.brandId, pillarId: tp ? tp.pillarId : "", goal: tp ? tp.goal || "" : "",
+            concept: tp ? [tp.description, tp.hook].filter(Boolean).join("\n\nHook: ") : "", topicId: tp ? tp.id : "" }, [{ channelId: ch.id, format, date: r.day, time: r.time || undefined }]);
+        });
+      } catch (err) { if (err && err.stale) { U.toast(err.message); return; } throw err; }
+      const first = rows.map((r) => r.day).sort()[0];
+      U.closeDialog();
+      const s = U.state; s.channel = ch.id; s.calMode = "week"; s.calWeek = D.weekStart(first); s.calStatus = "";
+      U.toast(`Dodano ${rows.length} ${U.plural(rows.length, "temat", "tematy", "tematów")} do harmonogramu (${ch.name}). Szkice pokażą się jako „Sam temat”.`);
+      CT.go("studio/harmonogram");
+    });
+  };
+  CT.actions["plan-topics"] = (el) => CT.forms.planTopics({ channelId: el.dataset.ch || "", stories: el.dataset.stories === "1", date: el.dataset.date || "" });
   CT.views["studio/tematy"] = () => {
     const V = "tematy"; const f = (k) => U.filterVal(V, k);
     const bf = RL().brandFilter();

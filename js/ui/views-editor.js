@@ -149,7 +149,7 @@
   const inConflict = (v) => { const d = vDraft(v); return !!d && !!d.conflict; };
   const CONFLICT_MSG = "Najpierw rozstrzygnij szkic: zachowaj go albo odrzuć (komunikat w karcie wersji).";
   const HIST_LABELS = { utworzenie_posta: "Utworzenie posta", utworzenie_wersji: "Utworzenie wersji", edycja_posta: "Edycja posta", edycja_tresci: "Edycja treści",
-    zmiana_materialow: "Zmiana materiałów", zmiana_daty: "Zmiana daty", zmiana_godziny: "Zmiana godziny", zmiana_kanalu: "Zmiana kanału",
+    zmiana_materialow: "Zmiana materiałów", szablon_grafiki: "Szablon grafiki", zmiana_daty: "Zmiana daty", zmiana_godziny: "Zmiana godziny", zmiana_kanalu: "Zmiana kanału",
     wyslano_do_akceptacji: "Wysłano do akceptacji", zatwierdzono: "Zatwierdzono", poprawki: "Zgłoszono poprawki", komentarz: "Komentarz",
     komentarz_rozwiazany: "Komentarz rozwiązany", komentarz_otwarty: "Komentarz otwarty ponownie", zmiana_statusu: "Zmiana statusu",
     opublikowano: "Potwierdzenie publikacji", link_publikacji: "Link do publikacji", anulowano: "Anulowanie", uniewaznienie_akceptacji: "Unieważnienie akceptacji",
@@ -261,6 +261,7 @@
           <div class="field wide"><label for="v-internalNotes">Uwagi wewnętrzne (wersja)</label><textarea id="v-internalNotes" rows="2" data-live ${dis}>${esc(cur.internalNotes)}</textarea></div>
         </div>
         <h4 class="fsec">Materiały</h4>
+        ${(() => { const tp = R().get("gfxTemplates", v.templateId); return tp ? `<p class="gfxnote">Szablon grafiki: <b>${esc(tp.name)}</b> (${esc(tp.format)}) · <a href="#/brand/szablony">Bank szablonów</a>${tp.link && /^https?:\/\//i.test(tp.link) ? ` · <a href="${esc(tp.link)}" target="_blank" rel="noopener noreferrer">Otwórz plik</a>` : ""}</p>` : ""; })()}
         <div class="matlist">${assets.length ? assets.map((a) => { const fc = RL().fileChecks(a, cur);
           return `<div class="mat"><div class="matth">${U.thumb(a)}</div><div class="matinfo"><b>${esc(a.name)}</b><small>${esc(a.type)}${a.width ? `, ${a.width}×${a.height}` : ""}${a.ratio ? ` (${esc(a.ratio)})` : ""}</small>${fc.map((x) => `<small class="warntext">${esc(x)}</small>`).join("")}</div>${ro ? "" : `<button type="button" class="icon" data-act="ver-unlink" data-id="${a.id}" aria-label="Odłącz materiał">×</button>`}</div>`; }).join("") : `<p class="muted small">Brak materiałów w tej wersji.</p>`}</div>
         ${ro ? "" : `<div class="btnrow"><button type="button" class="btn small" data-act="ver-pick" data-id="${v.id}">Dodaj z biblioteki</button><label class="btn small">Wgraj plik<input type="file" multiple hidden accept="image/*,video/*,application/pdf" data-act-change="ver-upload" data-id="${v.id}"></label></div>`}
