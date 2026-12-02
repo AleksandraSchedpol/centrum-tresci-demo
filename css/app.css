@@ -969,3 +969,27 @@ body { font-size: 16px; }
 .wfrow .wfn { grid-column: 2; grid-row: 1; }
 .wfrow .wfbar { grid-column: 1 / -1; grid-row: 2; }
 .wfrow { row-gap: 8px; }
+
+/* Dashboard: układ po przeglądzie makiety (etap 29) */
+.howto-r { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.howto { padding-top: 14px; padding-bottom: 14px; }
+.startcard { padding-top: 14px; padding-bottom: 8px; }
+.startcard .cardhead { margin-bottom: 6px; }
+.startlist { gap: 0; }
+.startrow { border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: transparent; padding: 8px 6px; }
+.startrow.start-urgent { background: transparent; }
+.startrow .startk { min-width: 120px; }
+.startt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-mid { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; margin-top: 18px; align-items: stretch; }
+.dash-mid .ptiles.dash { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); aspect-ratio: 1 / 1; gap: 14px; }
+.dash-mid .ptile { min-height: 0; }
+.dash-mid .ptile .tl { padding-right: 0; }
+.dash-mid .ptile .tchip { display: none; }
+.dash-mid .wfcard { margin-top: 0; }
+@media (max-width: 1050px) { .dash-mid { grid-template-columns: minmax(0, 1fr); } .dash-mid .ptiles.dash { max-width: 460px; width: 100%; } }
+@media (max-width: 700px) { .startt small { white-space: normal; } .startrow .startk { min-width: 0; } }
+.dash-mid { grid-template-columns: minmax(300px, 480px) minmax(0, 1fr); }
+.dash-mid .ptiles.dash { aspect-ratio: auto; }
+.dash-mid .wfrow { padding-top: 5px; padding-bottom: 5px; row-gap: 5px; }
+.dash-mid .wfbar { height: 12px; }
+@media (max-width: 1050px) { .dash-mid .ptiles.dash { aspect-ratio: 1 / 1; } }

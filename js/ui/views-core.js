@@ -133,9 +133,9 @@
     /* Od czego zacząć dzień: podpowiedzi planowania liczone z rytmu kanałów i okazji (maks. 3, brak = sekcja ukryta). */
     const sugg = RL().planSuggestions();
     const KIND = { urgent: "Pilne", week: "W tym tygodniu", event: "Okazja" };
-    const startCard = sugg.length ? `<section class="card startcard"><div class="cardhead"><h2>Od czego zacząć dzień</h2><span class="muted small">Plan najpierw: dodaj tematy, treść i grafikę dołożysz później.</span></div>
+    const startCard = sugg.length ? `<section class="card startcard"><div class="cardhead"><h2>Od czego zacząć dzień</h2><span class="muted small">Plan najpierw: treść i grafikę dołożysz później.</span></div>
       <div class="startlist">${sugg.map((s) => { const ch = R().get("channels", s.channelId) || {};
-        return `<div class="startrow start-${s.level}"><span class="startk">${KIND[s.level]}</span><span class="startt"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span><button class="btn ${s.level === "urgent" ? "primary" : "ghost"} small" data-act="plan-topics" data-ch="${esc(ch.id || "")}" data-stories="${s.stories ? 1 : 0}" data-date="${esc(s.date || "")}">Zaplanuj w Harmonogramie</button></div>`; }).join("")}</div></section>` : "";
+        return `<div class="startrow start-${s.level}"><span class="startk">${KIND[s.level]}</span><span class="startt"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span><button class="btn ${s.level === "urgent" ? "primary" : "ghost"} small" data-act="plan-topics" data-ch="${esc(ch.id || "")}" data-stories="${s.stories ? 1 : 0}" data-date="${esc(s.date || "")}" title="Otwiera Harmonogram">Zaplanuj</button></div>`; }).join("")}</div></section>` : "";
 
     /* Szczegóły niżej, zwinięte. */
     const recent = R().list("versions", inF).flatMap((v) => (v.history || []).map((e) => ({ e, v }))).sort((a, b) => b.e.at.localeCompare(a.e.at)).slice(0, 8);
@@ -151,12 +151,12 @@
         <h1 class="dash-title">${greet}</h1>
         <p class="dash-sum">${esc(summary)}</p>
         <p class="dash-meta">Tydzień ${D.fmtDay(ws)} – ${D.fmtFull(we)} <span class="sep"></span> Filtr: <b>${esc(filterLabel)}</b></p>
-        <div class="quick">${quick}</div>
+        <div class="quick">${quick}${R().settings().hideHowto ? `<button class="btn ghost small" data-act="howto-show">Jak to działa</button>` : ""}</div>
       </section>
       ${howto()}
       ${startCard}
-      ${dashTiles()}
-      <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${workflowCard()}${bestCard}${mixCard}</div></div>
+      <div class="dash-mid">${dashTiles()}${workflowCard()}</div>
+      <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${mixCard}${bestCard}</div></div>
       ${weekCard}<div class="dash2"><div>${nextCard}</div><div class="dash2-side">${awaitCard}</div></div>${extras}`;
   };
   CT.actions["dash-week"] = (el) => { const s = U.state; s.calMode = "week"; s.calWeek = D.weekStart(el.dataset.day); s.calStatus = ""; CT.go("studio/harmonogram"); };
@@ -292,7 +292,7 @@
   function howto() {
     if (R().settings().hideHowto) return "";
     const s = (n, t, d) => `<li><b>${n}</b><span><strong>${esc(t)}</strong>${esc(d)}</span></li>`;
-    return `<section class="card howto"><div class="cardhead"><h2>Jak działa ta strona</h2><button class="btn small ghost" data-act="howto-hide">Ukryj</button></div>
+    return `<section class="card howto"><div class="cardhead"><h2>Jak działa ta strona</h2><span class="howto-r"><span class="muted small">Wrócisz tu przyciskiem „Jak to działa”.</span><button class="btn small ghost" data-act="howto-hide">Ukryj</button></span></div>
       <ol>${s("1", "Planujesz. ", "Dodaj post albo przeciągnij temat z Banku tematów na dzień. Przeciągnięcie posta na inny dzień zmienia termin, a poprzednia i nowa data trafiają do historii.")}
       ${RL().approval() ? s("2", "Przełożony akceptuje. ", "Wysyłasz wersję do akceptacji, przełożony zatwierdza albo zgłasza poprawki. Zmiana treści zatwierdzonego posta cofa akceptację.") : s("2", "Uzupełniasz i planujesz. ", "Dodaj treść i grafikę, zaplanuj post w narzędziu platformy i oznacz go jako zaplanowany. Zmiana treści zaplanowanego posta cofa go do przygotowania.")}
       ${s("3", "Publikujesz i potwierdzasz. ", "Post publikujesz ręcznie w narzędziu platformy i klikasz OPUBLIKOWANO. Wersja trafia do Archiwum z datą potwierdzenia.")}</ol></section>`;
