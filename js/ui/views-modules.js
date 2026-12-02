@@ -547,12 +547,20 @@
 
   CT.views["ustawienia/uzytkownicy"] = () => {
     const s = R().settings();
-    return U.head("Użytkownicy i role", "Etap 1 działa na jednym urządzeniu. Przełącznik ról w panelu kanałów służy wyłącznie do demonstracji widoków: to nie jest logowanie ani zabezpieczenie dostępu.")
+    return U.head("Użytkownicy i role", "Etap 1 działa na jednym urządzeniu. Gdy akceptacja jest włączona, przełącznik ról w panelu kanałów służy wyłącznie do demonstracji widoków: to nie jest logowanie ani zabezpieczenie dostępu.")
+      + `<section class="card"><h2>Akceptacja przez przełożonego: ${RL().approval() ? "włączona" : "wstrzymana"}</h2>
+        <p class="muted small">${RL().approval() ? "W panelu kanałów są przycisk Akceptacja i przełącznik roli, w Workspace zakładka Akceptacje, a posty przechodzą przez kroki akceptacji." : "Pracujesz sama: w interfejsie nie ma akceptacji ani przełącznika ról. Post idzie szkic, w przygotowaniu, zaplanowany, opublikowany. Dane i mechanizm akceptacji zostają w aplikacji."}</p>
+        <div class="dfoot"><span class="grow"></span><button class="btn" data-act="approval-toggle">${RL().approval() ? "Wstrzymaj akceptację" : "Włącz akceptację"}</button></div></section>`
       + `<section class="card"><form id="usersform">${U.fieldsHtml([{ k: "smm", label: "Nazwa roli: Social Media Manager", req: true }, { k: "przelozony", label: "Nazwa roli: Przełożony", req: true }], s.users)}
         <div class="dfoot"><span class="grow"></span><button class="btn primary" type="submit">Zapisz</button></div></form>
         <p class="muted small">Prawdziwe konta, logowanie i uprawnienia wymagają wspólnej bazy danych (Etap 2).</p></section>`;
   };
-  CT.afterRender["ustawienia/uzytkownicy"] = () => { const f = document.getElementById("usersform"); if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = U.readFields(f, [{ k: "smm" }, { k: "przelozony" }]); if (!v.smm || !v.przelozony) { U.toast("Uzupełnij obie nazwy."); return; } R().setSettings({ users: v }); U.toast("Zapisano."); }); };
+  CT.actions["approval-toggle"] = () => {
+    const on = !RL().approval();
+    R().setSettings({ approvalEnabled: on, ...(on ? {} : { role: "smm" }) });
+    U.toast(on ? "Akceptacja włączona." : "Akceptacja wstrzymana. Interfejs działa w trybie pracy solo.");
+  };
+  CT.afterRender["ustawienia/uzytkownicy"] =() => { const f = document.getElementById("usersform"); if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const v = U.readFields(f, [{ k: "smm" }, { k: "przelozony" }]); if (!v.smm || !v.przelozony) { U.toast("Uzupełnij obie nazwy."); return; } R().setSettings({ users: v }); U.toast("Zapisano."); }); };
 
   CT.views["ustawienia/statusy"] = () => {
     const s = R().settings(); const ov = s.statusOverrides || {};
@@ -582,7 +590,7 @@
         <p class="muted">Kiedy temat w planie nie ma jeszcze treści lub grafiki, a do publikacji zostało tyle dni albo mniej, post jest mocniej podświetlony w Harmonogramie, trafia na listę „Do zrobienia teraz” i na kafel „Czeka na realizację”. Starsze tematy zostają w planie bez ponaglania.</p>
         <form id="remindform" class="remindrow"><label for="remindDays">Przypominaj, gdy do publikacji zostało</label><input id="remindDays" type="number" min="1" max="60" step="1" value="${esc(String(RL().remindDays()))}" aria-describedby="remindhint"><span>dni lub mniej</span><button class="btn primary" type="submit">Zapisz</button></form>
         <p id="remindhint" class="muted small">Wartość od 1 do 60. Domyślnie 10 dni.</p></section>
-      <section class="card"><form id="briefform">${U.fieldsHtml(BRIEF_FIELDS, vals)}<div class="dfoot"><a class="btn ghost" href="#/dashboard/briefing">Zobacz briefing</a><span class="grow"></span><button class="btn primary" type="submit">Zapisz</button></div></form></section>`;
+      <section class="card"><form id="briefform">${U.fieldsHtml(BRIEF_FIELDS.filter((f) => RL().approval() || !["s_approvals", "s_fixes"].includes(f.k)), vals)}<div class="dfoot"><a class="btn ghost" href="#/dashboard/briefing">Zobacz briefing</a><span class="grow"></span><button class="btn primary" type="submit">Zapisz</button></div></form></section>`;
   };
   CT.afterRender["ustawienia/powiadomienia"] = () => {
     const rf = document.getElementById("remindform");

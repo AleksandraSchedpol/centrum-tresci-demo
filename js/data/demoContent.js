@@ -79,6 +79,12 @@
         db.comments.push(base({ id: "cm_dm_" + r.row, versionId: v.id, parentId: null, target: "inne", author: "Przełożony", role: "przelozony", text: r.comment, at: now, resolved: false, resolvedAt: null }));
       }
     });
+    /* Wersja bez akceptacji przełożonego (praca solo): przykładowe posty w akceptacji lub po poprawkach przechodzą do przygotowania, zatwierdzone do zaplanowanych; komentarze „Przełożonego” znikają. */
+    db.versions.forEach((v) => {
+      if (["do_akceptacji", "poprawki"].includes(v.status)) { v.status = "w_przygotowaniu"; v.approval = null; }
+      else if (v.status === "zatwierdzony") v.status = "zaplanowany";
+    });
+    db.comments = db.comments.filter((c) => c.role !== "przelozony");
     return db;
   };
 

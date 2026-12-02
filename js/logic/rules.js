@@ -207,6 +207,7 @@ CT.rules = (() => {
     return sum / r.reach;
   };
 
-  return { FINAL, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues, readiness, remindDays, planDays, planSuggestions,
+  const approval = () => !!R().settings().approvalEnabled;
+  return { FINAL, approval, statusMeta, displayStatus, isLate, isFeed, channelFilter, brandFilter, inFilter, brandMatch, warnings, issues, readiness, remindDays, planDays, planSuggestions,
     weekAlerts, rhythmGaps, needsAttention, fileChecks, engagement };
 })();

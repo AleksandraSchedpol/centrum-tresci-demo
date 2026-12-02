@@ -118,7 +118,7 @@
       .filter((x) => (!cf || x.vs.length) && (!f("status") || x.vs.some((v) => RL().displayStatus(v) === f("status"))))
       .sort((a, b) => (b.p.updatedAt || "").localeCompare(a.p.updatedAt || ""));
     return U.head("Karty postów", "Wszystkie posty z ich wersjami kanałowymi. Kliknij wersję, żeby otworzyć kartę posta.", `<button class="btn primary" data-act="quick-post">Dodaj post</button>`)
-      + `<div class="filters">${U.filterSearch(V)}${bf ? "" : U.filterSelect(V, "brand", "Marka", U.opt.brands())}${U.filterSelect(V, "pillar", "Filar", U.opt.pillars())}${U.filterSelect(V, "status", "Status wersji", C.statuses.map((s) => [s.id, RL().statusMeta(s.id).label]))}</div>`
+      + `<div class="filters">${U.filterSearch(V)}${bf ? "" : U.filterSelect(V, "brand", "Marka", U.opt.brands())}${U.filterSelect(V, "pillar", "Filar", U.opt.pillars())}${U.filterSelect(V, "status", "Status wersji", C.statuses.filter((s) => RL().approval() || !["do_akceptacji", "poprawki", "zatwierdzony"].includes(s.id)).map((s) => [s.id, RL().statusMeta(s.id).label]))}</div>`
       + (posts.length ? `<div class="postcards">${posts.map(({ p, vs }) => `<article class="card postcard">
           <div class="cardhead"><a class="ptitle" href="#/post/${p.id}">${esc(p.title)}</a><span class="muted small">${esc(U.nameOf("brands", p.brandId))}${p.pillarId ? ", " + esc(U.nameOf("pillars", p.pillarId)) : ""}</span></div>
           ${p.goal ? `<p class="small">${esc(p.goal)}</p>` : ""}

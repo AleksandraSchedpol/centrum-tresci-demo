@@ -90,7 +90,7 @@
     const date = (nd && nd.date) || U.state.newPostDate || D.today();
     const brandId = pre.brandId || (cf ? R().get("channels", cf).brandId : "");
     return `<div class="crumbs"><a href="#/studio/posty">Karty postów</a> / Nowy post</div>
-      ${U.head("Nowy post", "Post to koncepcja. Wersje kanałowe (Facebook, Instagram, LinkedIn) mają własne treści, terminy i akceptację.")}
+      ${U.head("Nowy post", "Post to koncepcja. Wersje kanałowe (Facebook, Instagram, LinkedIn) mają własne treści i terminy.")}
       ${nd ? `<div class="notice warn"><b>Niezapisane zmiany: zapisz albo odrzuć.</b> Formularz przywrócono ze szkicu. <button type="button" class="btn small ghost" data-act="np-discard">Odrzuć szkic</button></div>` : ""}
       <form class="card newpost" id="newpost">
         ${U.fieldsHtml(POST_FIELDS, { ...pre, brandId })}
@@ -171,18 +171,19 @@
       acts = st === "do_akceptacji" ? b("ver-approve", "Zatwierdź", "ok") + b("ver-changes", "Zgłoś poprawki", "danger")
         : `<p class="muted small">Przyciski akceptacji pojawią się, gdy wersja zostanie wysłana do akceptacji. Możesz dodać komentarz poniżej.</p>`;
     } else {
-      if (["szkic", "w_przygotowaniu", "poprawki"].includes(st)) acts += b("ver-send", "Wyślij do akceptacji", "primary");
-      if (st === "zatwierdzony") acts += b("ver-scheduled", "Oznacz jako zaplanowany");
+      if (RL().approval()) { if (["szkic", "w_przygotowaniu", "poprawki"].includes(st)) acts += b("ver-send", "Wyślij do akceptacji", "primary"); }
+      else if (["szkic", "w_przygotowaniu", "poprawki", "do_akceptacji", "zatwierdzony"].includes(st)) acts += b("ver-schedule", "Oznacz jako zaplanowany", "primary");
+      if (st === "zatwierdzony" && RL().approval()) acts += b("ver-scheduled", "Oznacz jako zaplanowany");
       if (!RL().FINAL.includes(st)) acts += b("ver-publish", "OPUBLIKOWANO", "publish");
       if (st === "opublikowany") acts += b("ver-link", v.publishedUrl ? "Zmień link do publikacji" : "Dodaj link do publikacji");
       if (st === "anulowany") acts += b("ver-restore", "Przywróć jako szkic", "ghost");
       else if (st !== "opublikowany") acts += b("ver-cancel", "Anuluj publikację", "ghost");
     }
-    const appr = v.approval ? `<p class="small">Zatwierdzono: ${esc(v.approval.by)}, ${D.fmtTs(v.approval.at)}</p>` : "";
+    const appr = v.approval ? `<p class="small">${RL().approval() ? "Zatwierdzono" : "Oznaczono jako zaplanowany"}: ${esc(v.approval.by)}, ${D.fmtTs(v.approval.at)}</p>` : "";
     const pub = v.publishedAt ? `<p class="small">Opublikowano (potwierdzenie): ${D.fmtTs(v.publishedAt)}. Termin planowany: ${D.fmtFull(v.date)}${v.time ? " " + esc(v.time) : ""}.${v.publishedUrl ? ` <a href="${esc(v.publishedUrl)}" target="_blank" rel="noopener">Otwórz post</a>` : ""}</p>` : "";
     const statusSel = role === "smm" && ["szkic", "w_przygotowaniu"].includes(st)
       ? `<label class="fsel"><span>Etap pracy</span><select data-act-change="ver-stage" data-id="${v.id}"><option value="szkic" ${st === "szkic" ? "selected" : ""}>Szkic</option><option value="w_przygotowaniu" ${st === "w_przygotowaniu" ? "selected" : ""}>W przygotowaniu</option></select></label>` : "";
-    return `<section class="card"><h2>Akceptacja i publikacja</h2>
+    return `<section class="card"><h2>${RL().approval() ? "Akceptacja i publikacja" : "Status i publikacja"}</h2>
       <div class="procrow">${U.badge(ds)}${ds !== st ? `<span class="muted small">(zapisany status: ${esc(RL().statusMeta(st).label)})</span>` : ""}${statusSel}</div>
       ${st === "zaplanowany" ? `<p class="muted small">${esc(RL().statusMeta("zaplanowany").hint || "")}</p>` : ""}
       ${appr}${pub}<div class="btnrow">${acts}</div></section>`;
@@ -322,14 +323,14 @@
   const vOf = (el) => R().get("versions", el.dataset.id);
   /* Odświeża szkic wartościami z formularza (jeśli formularz tej wersji jest na ekranie). */
   const syncDraft = (v) => { if (v && curVid() === v.id && !ro()) putVDraft(v, readVersionForm(v)); };
-  const invalidMsg = "akceptacja została unieważniona, wersja wróciła do akceptacji.";
+  const invalidMsg = () => (RL().approval() ? "akceptacja została unieważniona, wersja wróciła do akceptacji." : "wersja wróciła do przygotowania. Zaktualizuj ją w narzędziu platformy i oznacz jako zaplanowaną ponownie.");
   function saveIfDirty(v) {
     if (inConflict(v)) { U.toast(CONFLICT_MSG); return false; }
     if (!isDirty(v)) return true;
     const vals = vDraft(v).vals;
     if (!vals.date) { U.toast("Wybierz datę publikacji."); return false; }
     const res = R().saveVersion(v.id, vals); DR.del(vKey(v));
-    if (res.invalidated) U.toast(`Zmieniono zatwierdzoną wersję: ${invalidMsg}`);
+    if (res.invalidated) U.toast(`Zmieniono zatwierdzoną wersję: ${invalidMsg()}`);
     return true;
   }
   CT.actions["ver-save"] = (el) => {
@@ -340,7 +341,7 @@
     const vals = vDraft(v).vals;
     if (!vals.date) { U.toast("Wybierz datę publikacji."); return; }
     const res = R().saveVersion(v.id, vals); DR.del(vKey(v));
-    U.toast(res.invalidated ? `Zapisano. Zmieniono zatwierdzoną wersję: ${invalidMsg}` : "Zapisano wersję.");
+    U.toast(res.invalidated ? `Zapisano. Zmieniono zatwierdzoną wersję: ${invalidMsg()}` : "Zapisano wersję.");
   };
   CT.actions["ver-discard"] = (el) => { const v = vOf(el); if (v) DR.del(vKey(v)); CT.render(); };
   CT.actions["ver-draft-keep"] = (el) => {
@@ -367,6 +368,14 @@
   CT.actions["ver-changes"] = (el) => {
     U.openForm({ title: "Zgłoś poprawki", saveLabel: "Odeślij z uwagami", fields: [{ k: "note", label: "Co trzeba poprawić?", type: "textarea", req: true, wide: true, rows: 4 }],
       onSave: (vals) => { R().requestChanges(el.dataset.id, vals.note); U.toast("Odesłano z uwagami."); } });
+  };
+  CT.actions["ver-schedule"] = (el) => {
+    const v = vOf(el); if (!v) return;
+    syncDraft(v);
+    if (!saveIfDirty(v)) return;
+    const fresh = R().get("versions", v.id);
+    if ((!fresh.text || !fresh.text.trim()) && !(fresh.assetIds || []).length) { U.toast("Dodaj tekst lub materiał przed oznaczeniem jako zaplanowany."); return; }
+    R().schedule(v.id); U.toast("Oznaczono jako zaplanowany.");
   };
   CT.actions["ver-scheduled"] = (el) => { syncDraft(vOf(el)); R().setStatus(el.dataset.id, "zaplanowany", "Oznaczono jako zaplanowany w narzędziu platformy"); U.toast("Oznaczono jako zaplanowany."); };
   CT.actions["ver-publish"] = (el) => {

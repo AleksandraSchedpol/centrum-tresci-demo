@@ -6,6 +6,7 @@ CT.mockData = {
       role: "smm",
       railCollapsed: false, hideHowto: false, hideAnHelp: false,
       remindDays: 10,
+      approvalEnabled: false,
       users: { smm: "Social Media Manager", przelozony: "Przełożony" },
       statusOverrides: {},
       videoStatuses: CT.config.defaultVideoStatuses.slice(),

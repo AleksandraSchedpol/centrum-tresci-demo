@@ -22,9 +22,9 @@
       const ds = RL().displayStatus(v); const done = ["zatwierdzony", "zaplanowany"].includes(v.status);
       let kind = null; let reason = "";
       if (v.date < t) { kind = "late"; reason = done ? `Opublikuj i potwierdź. ${where(v)}` : `Termin minął, status: ${RL().statusMeta(v.status).label}. ${where(v)}`; }
-      else if (v.status === "poprawki" && v.date <= we) { kind = "fixes"; reason = `Nanieś poprawki przełożonego. ${where(v)}`; }
+      else if (RL().approval() && v.status === "poprawki" && v.date <= we) { kind = "fixes"; reason = `Nanieś poprawki przełożonego. ${where(v)}`; }
       else if (done && v.date <= we) { kind = "ready"; reason = ds === "do_opublikowania" ? `Opublikuj i potwierdź. ${where(v)}` : `Gotowy do publikacji. ${where(v)}`; }
-      else if (v.status === "do_akceptacji") { kind = "approval"; reason = role === "przelozony" ? `Zatwierdź albo zgłoś poprawki. ${where(v)}` : `Czeka na akceptację. ${where(v)}`; }
+      else if (RL().approval() && v.status === "do_akceptacji") { kind = "approval"; reason = role === "przelozony" ? `Zatwierdź albo zgłoś poprawki. ${where(v)}` : `Czeka na akceptację. ${where(v)}`; }
       else if (v.date >= t && RL().issues(v).length && (v.date <= we || RL().readiness(v).level === "active")) {
         kind = "issues"; const miss = RL().issues(v).join(", "); reason = `${miss.charAt(0).toUpperCase()}${miss.slice(1)}. ${where(v)}, ${daysLabel(RL().readiness(v).days)}`;
       }
@@ -73,8 +73,8 @@
     const parts = [];
     if (nLate) parts.push(`${nLate} po terminie`);
     if (nToday) parts.push(`${nToday} do publikacji dziś`);
-    if (nWait) parts.push(role === "przelozony" ? `${nWait} czeka na Twoją decyzję` : `${nWait} do akceptacji`);
-    if (nFix) parts.push(`${nFix} do poprawy`);
+    if (nWait && RL().approval()) parts.push(role === "przelozony" ? `${nWait} czeka na Twoją decyzję` : `${nWait} do akceptacji`);
+    if (nFix && RL().approval()) parts.push(`${nFix} do poprawy`);
     const summary = parts.length ? `Dziś: ${parts.join(", ")}.`
       : todo.length ? `Nic pilnego, ale na liście czeka jeszcze ${todo.length} ${U.plural(todo.length, "pozycja", "pozycje", "pozycji")}.` : "Wszystko na czas. Nic nie wymaga reakcji.";
     const hour = Number(D.nowTime().slice(0, 2)); const greet = hour >= 5 && hour < 18 ? "Dzień dobry" : "Dobry wieczór";
@@ -167,12 +167,14 @@
     const late = vs.filter((v) => RL().isLate(v)).length;
     const ready = vs.filter((v) => ["zatwierdzony", "zaplanowany"].includes(v.status) && v.date >= t && v.date <= we).length;
     const wait = vs.filter((v) => v.status === "do_akceptacji").length;
+    const gaps = vs.filter((v) => RL().readiness(v).gap).length;
     const pubIn = (a, b) => vs.filter((v) => v.status === "opublikowany" && v.date >= a && v.date <= b).length;
     const pw = pubIn(ws, we); const ppw = pubIn(D.addDays(ws, -7), D.addDays(ws, -1));
     return `<div class="ptiles dash">
       ${U.tile({ tone: "pink", key: "late", label: "Po terminie", value: late, sub: late ? "wymagają reakcji" : "wszystko na czas", chip: false })}
       ${U.tile({ tone: "sage", key: "ready", label: "Do publikacji", value: ready, sub: "w tym tygodniu", chip: false })}
-      ${U.tile({ tone: "sand", key: "approvals", label: "Do akceptacji", value: wait, sub: R().role() === "przelozony" ? "czeka na Ciebie" : "u przełożonego", chip: false })}
+      ${RL().approval() ? U.tile({ tone: "sand", key: "approvals", label: "Do akceptacji", value: wait, sub: R().role() === "przelozony" ? "czeka na Ciebie" : "u przełożonego", chip: false })
+        : U.tile({ tone: "sand", key: "gaps", label: "Do uzupełnienia", value: gaps, sub: gaps ? "tematy bez treści lub grafiki" : "wszystko uzupełnione", chip: false })}
       ${U.tile({ tone: "lilac", key: "archive", label: "Opublikowane", value: pw, sub: U.delta(pw, ppw, "poprzedni tydzień"), chip: false })}
     </div>`;
   }
@@ -199,7 +201,8 @@
       line,
     };
   }
-  const BRIEF_SECTIONS = [["today", "Publikacje na dziś"], ["confirm", "Wymagają potwierdzenia publikacji"], ["late", "Opóźnione"], ["approvals", "Oczekują na akceptację"], ["fixes", "Poprawki do naniesienia"], ["tasks", "Zadania na dziś"], ["next2", "Publikacje na kolejne 2 dni"]];
+  const BRIEF_ALL = [["today", "Publikacje na dziś"], ["confirm", "Wymagają potwierdzenia publikacji"], ["late", "Opóźnione"], ["approvals", "Oczekują na akceptację"], ["fixes", "Poprawki do naniesienia"], ["tasks", "Zadania na dziś"], ["next2", "Publikacje na kolejne 2 dni"]];
+  const briefSecs = () => BRIEF_ALL.filter(([k]) => RL().approval() || !["approvals", "fixes"].includes(k));
   CT.views["dashboard/briefing"] = () => {
     const B = briefingData(); const s = R().settings().briefing;
     const sec = ([k, label]) => {
@@ -212,11 +215,11 @@
     };
     return U.head("Poranny briefing", `${D.fmtFull(D.today())}. Podsumowanie dnia według ustawień briefingu.`, `<button class="btn" data-act="brief-copy">Kopiuj jako tekst</button>`)
       + `<div class="notice">Automatyczna wysyłka e-mail o ${esc(s.time || "8:15")} wymaga serwera i dostawcy poczty (Etap 3). Teraz briefing jest dostępny tutaj i można go skopiować.</div>`
-      + `<div class="grid2">${BRIEF_SECTIONS.map(sec).join("")}</div>`;
+      + `<div class="grid2">${briefSecs().map(sec).join("")}</div>`;
   };
   CT.actions["brief-copy"] = async () => {
     const B = briefingData();
-    const txt = [`Poranny briefing: ${D.fmtFull(D.today())}`, ""].concat(BRIEF_SECTIONS.flatMap(([k, label]) => {
+    const txt = [`Poranny briefing: ${D.fmtFull(D.today())}`, ""].concat(briefSecs().flatMap(([k, label]) => {
       const items = B[k]; if (!items.length) return [];
       return [label + ":"].concat(items.map((x) => "- " + (k === "tasks" ? `${x.title} (termin ${D.fmtDay(x.due)})` : B.line(x))), [""]);
     })).join("\n");
@@ -254,7 +257,7 @@
     const review = vs.filter((v) => ["do_akceptacji", "poprawki"].includes(v.status)).length;
     const cell = (n, l) => `<div class="msum-c"><b>${n}</b><span>${esc(l)}</span></div>`;
     return `<section class="msum" aria-label="Podsumowanie miesiąca"><h2>${esc(D.monthLabel(ym))}</h2>
-      <div class="msum-n">${cell(vs.length, U.plural(vs.length, "post w miesiącu", "posty w miesiącu", "postów w miesiącu"))}${cell(approved, "zatwierdzonych")}${cell(review, "do przeglądu")}</div></section>`;
+      <div class="msum-n">${cell(vs.length, U.plural(vs.length, "post w miesiącu", "posty w miesiącu", "postów w miesiącu"))}${cell(approved, RL().approval() ? "zatwierdzonych" : "zaplanowanych lub opublikowanych")}${RL().approval() ? cell(review, "do przeglądu") : ""}</div></section>`;
   }
   /* Karta „Jak to działa”: zwijana, stan zapamiętany w ustawieniach. */
   function howto() {
@@ -262,7 +265,7 @@
     const s = (n, t, d) => `<li><b>${n}</b><span><strong>${esc(t)}</strong>${esc(d)}</span></li>`;
     return `<section class="card howto"><div class="cardhead"><h2>Jak działa ta strona</h2><button class="btn small ghost" data-act="howto-hide">Ukryj</button></div>
       <ol>${s("1", "Planujesz. ", "Dodaj post albo przeciągnij temat z Banku tematów na dzień. Przeciągnięcie posta na inny dzień zmienia termin, a poprzednia i nowa data trafiają do historii.")}
-      ${s("2", "Przełożony akceptuje. ", "Wysyłasz wersję do akceptacji, przełożony zatwierdza albo zgłasza poprawki. Zmiana treści zatwierdzonego posta cofa akceptację.")}
+      ${RL().approval() ? s("2", "Przełożony akceptuje. ", "Wysyłasz wersję do akceptacji, przełożony zatwierdza albo zgłasza poprawki. Zmiana treści zatwierdzonego posta cofa akceptację.") : s("2", "Uzupełniasz i planujesz. ", "Dodaj treść i grafikę, zaplanuj post w narzędziu platformy i oznacz go jako zaplanowany. Zmiana treści zaplanowanego posta cofa go do przygotowania.")}
       ${s("3", "Publikujesz i potwierdzasz. ", "Post publikujesz ręcznie w narzędziu platformy i klikasz OPUBLIKOWANO. Wersja trafia do Archiwum z datą potwierdzenia.")}</ol></section>`;
   }
   CT.actions["howto-hide"] = () => R().setSettings({ hideHowto: true });
@@ -283,7 +286,7 @@
     const vs = calVersions();
     const modeBtn = (m, l) => `<button class="seg${st.calMode === m ? " on" : ""}" data-act="cal-mode" data-mode="${m}">${l}</button>`;
     const period = st.calMode === "week" ? `${D.fmtDay(st.calWeek)} – ${D.fmtFull(D.addDays(st.calWeek, 6))}` : D.monthLabel(st.calMonth);
-    const statusOpts = [["ready", "Gotowe do publikacji"], ["late", "Po terminie"]].concat(CT.config.statuses.map((s) => [s.id, RL().statusMeta(s.id).label]));
+    const statusOpts = [["ready", "Gotowe do publikacji"], ["late", "Po terminie"]].concat(CT.config.statuses.filter((s) => RL().approval() || !["do_akceptacji", "poprawki", "zatwierdzony"].includes(s.id)).map((s) => [s.id, RL().statusMeta(s.id).label]));
     const pipe = st.calMode === "pipeline";
     const toolbar = `<div class="toolbar">
       <div class="segs">${modeBtn("month", "Miesiąc")}${modeBtn("week", "Tydzień")}${modeBtn("list", "Lista")}${modeBtn("pipeline", "Pipeline")}</div>
@@ -319,7 +322,7 @@
         cells += `<div class="${cls}" data-drop="day:${d}"><div class="dtop"><span class="dnum">${Number(d.slice(8))}</span><button class="add" data-act="cal-add" data-date="${d}" aria-label="Dodaj post ${D.fmtDay(d)}">+</button></div>${ev}${items}</div>`;
       }
       body = `<div class="calwrap"><div class="cal ${st.calMode}">${cells}</div></div>
-        <div class="legend">${["szkic", "w_przygotowaniu", "do_akceptacji", "poprawki", "zatwierdzony", "zaplanowany", "do_opublikowania", "opublikowany", "opozniony"].map((s) => `<span>${U.dot(s)}${esc(RL().statusMeta(s).label)}</span>`).join("")}<span><b class="warnflag">!</b>Niezgodne z rytmem kanału</span></div>`;
+        <div class="legend">${["szkic", "w_przygotowaniu", ...(RL().approval() ? ["do_akceptacji", "poprawki", "zatwierdzony"] : []), "zaplanowany", "do_opublikowania", "opublikowany", "opozniony"].map((s) => `<span>${U.dot(s)}${esc(RL().statusMeta(s).label)}</span>`).join("")}<span><b class="warnflag">!</b>Niezgodne z rytmem kanału</span></div>`;
     }
     const helpBtn = R().settings().hideHowto ? `<button class="btn ghost" data-act="howto-show">Jak to działa</button>` : "";
     return U.head("Harmonogram", "Przeciągnij post na inny dzień, żeby zmienić termin. Każda zmiana trafia do historii z poprzednią i nową datą.", `${helpBtn}<button class="btn ghost" data-act="plan-topics">Zaplanuj tematy</button><button class="btn primary" data-act="quick-post">Dodaj post</button>`)
@@ -341,13 +344,16 @@
     return `<div class="ptiles">
       ${U.tile({ tone: "pink", key: "pipeline", label: "W toku", value: active.length, sub: late ? `w tym po terminie: ${late}` : "wszystkie nieopublikowane", on: st.calMode === "pipeline" })}
       ${U.tile({ tone: "sage", key: "week", label: "W tym tygodniu", value: week, sub: U.delta(week, pweek, "poprzedni tydzień"), on: st.calMode === "week" && st.calWeek === ws && !st.calStatus })}
-      ${U.tile({ tone: "sand", key: "ready", label: "Gotowe do publikacji", value: ready, sub: "zatwierdzone i zaplanowane", on: st.calStatus === "ready" })}
+      ${U.tile({ tone: "sand", key: "ready", label: "Gotowe do publikacji", value: ready, sub: RL().approval() ? "zatwierdzone i zaplanowane" : "zaplanowane", on: st.calStatus === "ready" })}
       ${U.tile({ tone: "lilac", key: "published", label: "Opublikowane w miesiącu", value: pub, sub: U.delta(pub, ppub, "poprzedni miesiąc"), on: st.calStatus === "opublikowany" })}
     </div>`;
   }
 
   /* Pipeline: kolumny według zapisanego statusu. Przeciągnięcie wykonuje ten sam krok procesu co przycisk w karcie posta. */
-  const STAGES = ["szkic", "w_przygotowaniu", "do_akceptacji", "poprawki", "zatwierdzony", "zaplanowany", "opublikowany"];
+  const STAGES_FULL = ["szkic", "w_przygotowaniu", "do_akceptacji", "poprawki", "zatwierdzony", "zaplanowany", "opublikowany"];
+  /* Praca solo: bez kolumn akceptacji. Starsze posty w akceptacji lub zatwierdzone trafiają do najbliższej kolumny (przygotowanie / zaplanowany). */
+  const STAGES_SOLO = { szkic: ["szkic"], w_przygotowaniu: ["w_przygotowaniu", "do_akceptacji", "poprawki"], zaplanowany: ["zatwierdzony", "zaplanowany"], opublikowany: ["opublikowany"] };
+  const stageMap = () => (RL().approval() ? Object.fromEntries(STAGES_FULL.map((s) => [s, [s]])) : STAGES_SOLO);
   function pCard(v) {
     const ch = R().get("channels", v.channelId) || {}; const ds = RL().displayStatus(v);
     const a = R().get("assets", (v.assetIds || [])[0]); const late = RL().isLate(v);
@@ -361,8 +367,8 @@
     const ym = U.state.calMonth;
     const list = vs.filter((v) => v.status !== "anulowany" && (v.status !== "opublikowany" || v.date.startsWith(ym)));
     const role = R().role();
-    return `<p class="muted small">Przeciągnij kartę do kolejnej kolumny: wykona się ten sam krok co w karcie posta (wysłanie do akceptacji, zatwierdzenie, publikacja). ${role === "przelozony" ? "Jako Przełożony zatwierdzasz i zgłaszasz poprawki." : "Zatwierdzanie i poprawki wykonuje Przełożony."} Kolumna Opublikowany pokazuje bieżący miesiąc.</p>
-      <div class="pipe">${STAGES.map((s) => { const items = list.filter((v) => v.status === s).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    return `<p class="muted small">Przeciągnij kartę do kolejnej kolumny: wykona się ten sam krok co w karcie posta (${RL().approval() ? "wysłanie do akceptacji, zatwierdzenie, publikacja" : "oznaczenie jako zaplanowany, publikacja"}). ${!RL().approval() ? "" : role === "przelozony" ? "Jako Przełożony zatwierdzasz i zgłaszasz poprawki." : "Zatwierdzanie i poprawki wykonuje Przełożony."} Kolumna Opublikowany pokazuje bieżący miesiąc.</p>
+      <div class="pipe">${Object.entries(stageMap()).map(([s, sts]) => { const items = list.filter((v) => sts.includes(v.status)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
         return `<section class="pcol" data-drop="stage:${s}"><h3>${U.dot(s)}${esc(RL().statusMeta(s).label)}<span class="cnt">${items.length}</span></h3>${items.map(pCard).join("") || `<p class="muted small pempty">Brak</p>`}</section>`; }).join("")}</div>`;
   }
   CT.dropHandlers = CT.dropHandlers || {};
@@ -371,6 +377,17 @@
     const v = R().get("versions", id); if (!v || v.status === stage) return;
     const role = R().role(); const st = v.status; const no = (m) => U.toast(m);
     const working = ["szkic", "w_przygotowaniu", "poprawki"];
+    if (!RL().approval()) {
+      /* Praca solo: przygotowanie → zaplanowany → opublikowany, bez kroków akceptacji. */
+      if (st === "opublikowany") return no("Opublikowany post zmienisz w karcie posta.");
+      if (stage === "szkic" || stage === "w_przygotowaniu") { R().setStatus(id, stage, "Zmiana etapu pracy (pipeline)"); return; }
+      if (stage === "zaplanowany") {
+        if ((!v.text || !v.text.trim()) && !(v.assetIds || []).length) return no("Dodaj tekst lub materiał przed oznaczeniem jako zaplanowany.");
+        R().schedule(id); return no("Oznaczono jako zaplanowany.");
+      }
+      if (stage === "opublikowany") return CT.actions["ver-publish"]({ dataset: { id } });
+      return;
+    }
     if (["szkic", "w_przygotowaniu", "do_akceptacji", "zaplanowany", "opublikowany"].includes(stage) && role !== "smm") return no("Ten krok wykonuje Social Media Manager. Przełącz rolę w panelu kanałów.");
     if (["poprawki", "zatwierdzony"].includes(stage) && role !== "przelozony") return no("Zatwierdza i zgłasza poprawki Przełożony. Przełącz rolę w panelu kanałów, żeby to przetestować.");
     if (stage === "szkic" || stage === "w_przygotowaniu") {

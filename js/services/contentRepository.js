@@ -94,7 +94,9 @@ CT.repo = (() => {
 
   const settings = () => db.settings;
   function setSettings(patch) { Object.assign(db.settings, patch); commit(); }
-  const role = () => db.settings.role;
+  /* Akceptacja przez przełożonego jest domyślnie wyłączona (praca solo): rola zawsze SMM, dopóki Ustawienia tego nie zmienią. */
+  const approvalOn = () => !!db.settings.approvalEnabled;
+  const role = () => (approvalOn() ? db.settings.role : "smm");
   const userLabel = (r) => { const rr = r || role(); return (db.settings.users && db.settings.users[rr]) || CT.config.roles[rr] || rr; };
 
   /* --- pomocnicze --- */
@@ -201,10 +203,11 @@ CT.repo = (() => {
     const channelChanged = !!v.approval && !!v.approval.channelId && v.approval.channelId !== v.channelId;
     if (["zatwierdzony", "zaplanowany"].includes(v.status) && v.approval && (contentChanged || channelChanged)) {
       const prev = v.status;
-      v.status = "do_akceptacji"; v.approval = null; invalidated = true;
+      const solo = !approvalOn(); const back = solo ? "w_przygotowaniu" : "do_akceptacji";
+      v.status = back; v.approval = null; invalidated = true;
       const why = contentChanged && channelChanged ? "Zmiana treści i kanału zatwierdzonej wersji" : channelChanged ? "Zmiana kanału zatwierdzonej wersji" : "Istotna zmiana zatwierdzonej treści";
-      pushHist(v, ev("uniewaznienie_akceptacji", `${why}: akceptacja unieważniona`, prev, "do_akceptacji"));
-      notify("przelozony", `Zmieniono zatwierdzony post „${postTitle(v)}” (${chName(v.channelId)}). Wymaga ponownej akceptacji.`, vRoute(v), "akceptacja");
+      pushHist(v, ev("uniewaznienie_akceptacji", solo ? `${why.replace("zatwierdzonej", "zaplanowanej").replace("zatwierdzonej", "zaplanowanej")}: wersja wróciła do przygotowania (zaktualizuj ją w narzędziu platformy)` : `${why}: akceptacja unieważniona`, prev, back));
+      if (!solo) notify("przelozony", `Zmieniono zatwierdzony post „${postTitle(v)}” (${chName(v.channelId)}). Wymaga ponownej akceptacji.`, vRoute(v), "akceptacja");
     }
     v.updatedAt = D.nowISO(); commit();
     return { ok: true, invalidated };
@@ -241,6 +244,13 @@ CT.repo = (() => {
     v.status = "zatwierdzony"; v.approval = { at: D.nowISO(), by: userLabel(), snapshot: snap(v), channelId: v.channelId };
     pushHist(v, ev("zatwierdzono", "Zatwierdzono", prev, "zatwierdzony"));
     notify("smm", `Zatwierdzono: „${postTitle(v)}” (${chName(v.channelId)}).`, vRoute(v), "akceptacja");
+    v.updatedAt = D.nowISO(); commit();
+  }
+  /* Praca solo: oznaczenie jako zaplanowany bez akceptacji przełożonego. Zapisuje własne „zatwierdzenie”, żeby późniejsza zmiana treści cofnęła wersję do przygotowania. */
+  function schedule(vid) {
+    const v = get("versions", vid); if (!v) return; const prev = v.status;
+    v.status = "zaplanowany"; v.approval = { at: D.nowISO(), by: userLabel(), snapshot: snap(v), channelId: v.channelId };
+    pushHist(v, ev("zmiana_statusu", "Oznaczono jako zaplanowany w narzędziu platformy", prev, "zaplanowany"));
     v.updatedAt = D.nowISO(); commit();
   }
   function requestChanges(vid, note) {
@@ -383,7 +393,7 @@ CT.repo = (() => {
   /* Każda operacja zapisu najpierw sprawdza, czy karta jest aktualna. Odczyty działają zawsze. */
   const writers = { add, update, remove, setSettings, createPost, savePost, deletePost, addVersion, duplicateVersion, deleteVersion,
     moveVersion, saveVersion, setStatus, sendForApproval, approve, requestChanges, markPublished, setPublishedUrl, setFeedOrder,
-    applyFeedOrderToDates, setTemplate, deleteTemplate, saveNewsletter, deleteNewsletter, addComment, resolveComment, addAsset, deleteAsset, upsertAnalytics,
+    applyFeedOrderToDates, schedule, setTemplate, deleteTemplate, saveNewsletter, deleteNewsletter, addComment, resolveComment, addAsset, deleteAsset, upsertAnalytics,
     markRead, markAllRead, importJSON, clearDemo, resetAll };
   const guarded = {};
   Object.entries(writers).forEach(([k, fn]) => { guarded[k] = (...a) => { assertFresh(); return fn(...a); }; });

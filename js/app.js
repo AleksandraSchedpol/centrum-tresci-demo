@@ -102,9 +102,9 @@
     const item = (attrs, icon, label, on, badge, extra = "") => `<button class="ritem${on ? " on" : ""} ${extra}" ${attrs} title="${esc(label)}"${on ? ' aria-current="true"' : ""}>${icon}<span class="rlabel">${esc(label)}</span>${badge ? `<span class="rbadge">${badge}</span>` : ""}</button>`;
     const svg = (p) => `<span class="ricon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${p}</svg></span>`;
     const el = document.getElementById("rail");
-    el.innerHTML = `<div class="rtop"><a class="rlogo" href="#/dashboard/start" title="Dashboard" aria-label="Dashboard">C</a><button class="rcollapse" data-act="rail-collapse" aria-label="${s.railCollapsed ? "Rozwiń panel" : "Zwiń panel"}">${s.railCollapsed ? "‹" : "›"}</button><button class="rclose" data-act="rail-close" aria-label="Zamknij panel">×</button></div>
+    el.innerHTML = `<div class="rtop"><a class="rlogo" href="#/dashboard/start" title="Dashboard" aria-label="Dashboard">C</a><button class="rcollapse" data-act="rail-collapse" aria-label="${s.railCollapsed ? "Rozwiń panel" : "Zwiń panel"}">${s.railCollapsed ? "›" : "‹"}</button><button class="rclose" data-act="rail-close" aria-label="Zamknij panel">×</button></div>
       ${item('data-act="set-channel" data-id="all"', svg('<rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 3v3M16 3v3"/>'), "Wszystkie kanały", cf === "all")}
-      ${item('data-act="go" data-route="workspace/akceptacje"', svg('<path d="M5 12.5l4.2 4L19 7"/>'), "Akceptacja", false, waiting || "")}
+      ${RL().approval() ? item('data-act="go" data-route="workspace/akceptacje"', svg('<path d="M5 12.5l4.2 4L19 7"/>'), "Akceptacja", false, waiting || "") : ""}
       <div class="rsep"></div><div class="rhead">Profile</div>
       ${chs.map((c) => item(`data-act="set-channel" data-id="${c.id}"`, `<span class="ricon">${U.mono(c)}</span>`, c.name + (c.active === false ? " (do decyzji)" : ""), cf === c.id, att(c) || "", c.active === false ? "pending" : "")).join("")}
       <div class="rsep"></div><div class="rhead">Skróty</div>
@@ -112,7 +112,7 @@
       ${item('data-act="go" data-route="studio/feed"', svg('<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>'), "Podgląd feedu", false)}
       ${item('data-act="go" data-route="post/new"', svg('<path d="M12 5v14M5 12h14"/>'), "Nowy post", false)}
       <span class="grow"></span>
-      <div class="rrole"><span class="rhead">Widok roli (demo)</span><div class="segs">${Object.keys(CT.config.roles).map((r) => `<button class="seg${s.role === r ? " on" : ""}" data-act="set-role" data-role="${r}" title="${esc(R().userLabel(r))}">${r === "smm" ? "SMM" : "Przełożony"}</button>`).join("")}</div></div>`;
+      ${!RL().approval() ? "" : `<div class="rrole"><span class="rhead">Widok roli (demo)</span><div class="segs">${Object.keys(CT.config.roles).map((r) => `<button class="seg${s.role === r ? " on" : ""}" data-act="set-role" data-role="${r}" title="${esc(R().userLabel(r))}">${r === "smm" ? "SMM" : "Przełożony"}</button>`).join("")}</div></div>`}`;
   }
 
   /* Wysokość przyklejonego nagłówka (pasek modułów + zakładki) zmienia się, gdy moduły zawijają się do drugiego rzędu. */
@@ -126,7 +126,11 @@
   /* Wysokość nagłówka zmienia się też bez zmiany okna (czcionki, zawijanie modułów): obserwujemy oba paski. */
   if ("ResizeObserver" in window) { const ro = new ResizeObserver(setChromeH); ["topbar", "subtabs"].forEach((id) => { const el = document.getElementById(id); if (el) ro.observe(el); }); }
   let lastKey = "";
+  /* Bez akceptacji przełożonego (praca solo) zakładka Workspace › Akceptacje jest ukryta. */
+  const NAV_ALL = CT.config.nav.map((g) => ({ id: g.id, tabs: g.tabs.slice() }));
+  function syncNav() { const on = RL().approval(); CT.config.nav.forEach((g) => { g.tabs = NAV_ALL.find((x) => x.id === g.id).tabs.filter((t) => on || !(g.id === "workspace" && t[0] === "akceptacje")); }); }
   CT.render = () => {
+    syncNav();
     const r = parseRoute(); const cur = resolve(r);
     if (!r.q.get("task")) U.state.taskOpened = null;
     const active = document.activeElement;
