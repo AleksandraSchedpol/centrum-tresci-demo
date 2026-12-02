@@ -156,8 +156,7 @@
       ${howto()}
       ${startCard}
       ${dashTiles()}
-      ${workflowCard()}
-      <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${bestCard}${mixCard}</div></div>
+      <div class="dash2"><div>${todoCard}</div><div class="dash2-side">${workflowCard()}${bestCard}${mixCard}</div></div>
       ${weekCard}<div class="dash2"><div>${nextCard}</div><div class="dash2-side">${awaitCard}</div></div>${extras}`;
   };
   CT.actions["dash-week"] = (el) => { const s = U.state; s.calMode = "week"; s.calWeek = D.weekStart(el.dataset.day); s.calStatus = ""; CT.go("studio/harmonogram"); };

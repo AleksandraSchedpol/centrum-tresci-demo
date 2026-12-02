@@ -938,10 +938,10 @@ body { font-size: 16px; }
 .npnote { margin: 12px 0 0; }
 
 /* ---------- Dashboard: kafelek Workflow ---------- */
-.wfcard { margin-top: 14px; }
+.wfcard { margin-top: 0; }
 .wfsum { margin: 4px 0 12px; font-size: 16px; font-weight: 600; }
 .wfrows { display: flex; flex-direction: column; gap: 6px; }
-.wfrow { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(0, 2fr) 44px; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: var(--r-md); cursor: pointer; }
+.wfrow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: var(--r-md); cursor: pointer; }
 .wfrow:hover { background: var(--card-2); }
 .wfl b, .wfl small { display: block; }
 .wfl small { color: var(--muted); font-size: 13px; }
@@ -965,3 +965,7 @@ body { font-size: 16px; }
 .npnote + .todonote, .npchecks + .todonote { margin-top: 14px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .edflow li.done i { color: #BFE3C8; } }
 :root[data-theme="dark"] .edflow li.done i { color: #BFE3C8; }
+.wfrow .wfl { grid-column: 1; grid-row: 1; }
+.wfrow .wfn { grid-column: 2; grid-row: 1; }
+.wfrow .wfbar { grid-column: 1 / -1; grid-row: 2; }
+.wfrow { row-gap: 8px; }
